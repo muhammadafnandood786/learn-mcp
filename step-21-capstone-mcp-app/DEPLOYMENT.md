@@ -66,4 +66,4 @@ Cloudflare Workers versions are immutable deployments. If a release fails:
 
 ## Current status
 
-The environment structure and manual deploy workflow are authored. Resource IDs, secrets, D1 schema, Neon databases, deployment, rollback rehearsal and live endpoint verification remain pending.
+The environment structure and manual deploy workflow are authored. Resource IDs, secrets, D1 schema, Neon databases, deployment, rollback rehearsal and live endpoint verification remain pending. Do not treat a successful Worker deployment as OAuth readiness: the Worker-safe CIMD transport is a separate release gate documented in `CIMD_WORKER_DECISION.md`. Do not enable production client registration until its pinned-IP/TLS acceptance tests pass on the deployed Workers edge.
