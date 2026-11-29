@@ -145,3 +145,21 @@ export async function withTenantDb<T>(
     await pool.end();
   }
 }
+
+/** Execute a write and append its audit event in the same tenant transaction. */
+export async function withTenantAuditDb<T>(
+  env: Env,
+  principal: TenantPrincipal,
+  action: string,
+  entityType: string,
+  work: (client: NeonClient) => Promise<T>,
+): Promise<T> {
+  return withTenantDb(env, principal, async (client) => {
+    const result = await work(client);
+    const candidate = result as { id?: unknown; rows?: Array<{ id?: unknown }> };
+    const rawId = candidate?.id ?? candidate?.rows?.[0]?.id ?? null;
+    const entityId = rawId === null || rawId === undefined ? null : String(rawId);
+    await recordAuditEvent(client, principal, action, entityType, entityId);
+    return result;
+  });
+}
