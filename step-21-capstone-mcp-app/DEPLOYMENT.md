@@ -26,7 +26,7 @@ npx wrangler d1 migrations apply stockroom-auth-staging --env staging --remote
 npx wrangler d1 migrations apply stockroom-auth-production --env production --remote
 ```
 
-Apply both Neon SQL migrations to the matching Neon environment.
+Apply Neon SQL migrations `0001`, `0002` and `0003` to the matching Neon environment.
 
 ## Secrets
 
