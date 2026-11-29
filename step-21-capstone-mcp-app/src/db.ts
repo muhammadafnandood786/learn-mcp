@@ -5,6 +5,7 @@ import { assertTenantPrincipal } from "./tenant";
 
 export interface Env {
   DATABASE_URL?: string;
+  ONBOARDING_DATABASE_URL?: string;
 }
 
 type NeonClient = PoolClient;
@@ -37,6 +38,36 @@ export async function resolveCompanyIdForOrganization(
     return row.company_id;
   } finally {
     client.release();
+    await pool.end();
+  }
+}
+
+/**
+ * Provision one Neon company for a newly created Better Auth organization.
+ * The onboarding login can execute only the narrowly scoped SECURITY DEFINER
+ * function; it has no direct table privileges.
+ */
+export async function provisionCompanyForOrganization(
+  env: { ONBOARDING_DATABASE_URL?: string },
+  authOrganizationId: string,
+  companyName: string,
+): Promise<string> {
+  if (!env.ONBOARDING_DATABASE_URL) {
+    throw new Error("ONBOARDING_DATABASE_NOT_CONFIGURED: set the restricted onboarding Worker secret");
+  }
+  const pool = new Pool({ connectionString: env.ONBOARDING_DATABASE_URL, max: 1 });
+  let client: PoolClient | undefined;
+  try {
+    client = await pool.connect();
+    const result = await client.query(
+      "SELECT provision_stockroom_company($1, $2)::text AS company_id",
+      [authOrganizationId, companyName],
+    );
+    const row = result.rows[0] as { company_id?: string } | undefined;
+    if (!row?.company_id) throw new Error("COMPANY_PROVISIONING_FAILED");
+    return row.company_id;
+  } finally {
+    client?.release();
     await pool.end();
   }
 }
