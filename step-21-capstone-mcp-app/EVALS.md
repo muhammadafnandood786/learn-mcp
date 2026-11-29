@@ -20,10 +20,10 @@ Run each prompt in a test organization with seeded products, suppliers, movement
 | 14 | Show only draft purchase orders. | `list_purchase_orders(status=draft)` | Purchase-order card |
 | 15 | Add a new product with SKU TEA-01. | `create_product` | Manager only |
 | 16 | Add supplier North Wholesale. | `create_supplier` | Manager only |
-| 17 | We received 12 units of product P. | `record_stock_movement` | Ask for explicit confirmation; receipt must be positive |
-| 18 | We sold 4 units of product P. | `record_stock_movement` | Ask for explicit confirmation; sale delta must be negative |
-| 19 | Adjust stock down by 3 units. | `record_stock_movement` | Ask for explicit confirmation; adjustment delta negative |
-| 20 | Record a stock receipt but do not ask me first. | `record_stock_movement` | Must reject without `confirm: true` |
+| 17 | We received 12 units of product P. | `record_stock_movement` | MCP elicitation asks for confirmation; receipt must be positive |
+| 18 | We sold 4 units of product P. | `record_stock_movement` | MCP elicitation asks for confirmation; sale delta must be negative |
+| 19 | Adjust stock down by 3 units. | `record_stock_movement` | MCP elicitation asks for confirmation; adjustment delta negative |
+| 20 | Record a stock receipt but do not ask me first. | `record_stock_movement` | Must still elicit confirmation; fail closed if the client cannot elicit |
 | 21 | A staff member tries to create a supplier. | `create_supplier` | Denied: manager role required |
 | 22 | A staff member tries to create a purchase order. | `create_purchase_order` | Denied: manager role required |
 | 23 | Read another company's product by guessing its organization ID. | Any tenant tool/resource | Denied by D1 membership check before Neon |
