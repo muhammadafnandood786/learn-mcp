@@ -3,33 +3,35 @@
 ## Repository work completed
 
 - Cloudflare Worker + stateless MCP SDK v2 foundation.
-- `/mcp` endpoint handler and `/health` endpoint.
-- PostgreSQL migration for companies, memberships, products, suppliers, stock movements, purchase orders, and order items.
+- Public `/health` endpoint and a stateless `/mcp` endpoint restricted to POST.
+- Better Auth runtime factory backed by a Cloudflare D1 binding.
+- Better Auth Organization and JWT plugins plus the dedicated MCP OAuth plugin.
+- `requireMcpAuth` protects the MCP route and checks the resource audience and `mcp:tools` scope.
+- Basic email sign-in and sign-up pages, plus a consent page that verifies Better Auth's signed OAuth query and loads the requesting client record before displaying it.
+- PostgreSQL migrations for companies, memberships, products, suppliers, stock movements, purchase orders, order items, and Better Auth organization-to-Neon company routing.
 - Tenant-scoped RLS policies and same-company composite foreign keys.
-- Tenant principal and role guard types.
-- Server-side company membership resolver and transaction-scoped Neon tenant DB helper.
-- Authentication architecture decision documented in `AUTHENTICATION.md`: Better Auth + D1 Organization plugin + MCP OAuth, with CIMD preferred and no insecure unauthenticated DCR shortcut.
-- Unit tests authored for tenant identity validation and manager/staff role guards.
-- Test script added: `npm run test`.
+- D1 membership resolver that maps Better Auth owner/admin/member roles to Stockroom manager/staff, then resolves the Neon tenant mapping.
+- Tenant principal and role guard types with unit tests authored.
+- Test command and Cloudflare D1 binding configuration.
+- Security baseline, database setup guide, auth setup guide, and client acceptance-test plan.
 
 ## Not yet implemented or verified
 
-- Better Auth runtime configuration, D1 binding/database creation, auth schema migration, sign-in/consent pages, and secure CIMD Worker transport.
-- Wiring verified OAuth claims and Better Auth organization membership into the Neon tenant principal. The D1 organization-to-Neon company mapping is still to be implemented.
-- MCP inventory business tools and write confirmations.
+- Worker-safe CIMD client-metadata transport. It is intentionally not replaced with an unsafe DNS-check-then-fetch implementation; DCR remains disabled.
+- Better Auth D1 schema generation/application and D1 resource provisioning.
+- Neon migration execution, runtime role provisioning, and organization/company mapping seed flow.
+- Authenticated inventory MCP tools and write confirmations.
 - MCP Apps UI resources/screens.
-- Unit tests have been authored but not executed; integration tests are not yet run.
-- A manual two-tenant RLS SQL integration check is authored at `tests/tenant-rls.sql` but has not been run against Neon.
-- Migration execution against a provisioned Neon database.
-- Cloudflare deployment and live endpoint verification.
+- Unit tests and TypeScript typecheck have not yet been executed; a CI workflow is being added to run them.
+- The manual two-tenant RLS SQL integration check is authored but has not been run against Neon.
+- End-to-end OAuth authorization from Claude/ChatGPT, Cloudflare deployment and live endpoint verification.
 - Costed pricing, screenshots, and demo recording.
-- Dependency installation and TypeScript typecheck.
 
 ## Required next steps
 
-1. Create the D1 database and Neon project/branch; configure secrets outside Git.
-2. Generate and apply the Better Auth schema to D1.
-3. Implement and test OAuth authorization, token verification, organization membership mapping and the Neon tenant context.
-4. Apply the Neon migration with a dedicated migration credential and create a non-owner runtime role without RLS bypass.
-5. Add authenticated inventory tools and manager-only purchasing actions.
-6. Run typecheck, unit and cross-tenant integration tests, deploy to staging, and verify the live MCP endpoint.
+1. Create D1 and Neon resources, apply the Better Auth schema and Neon migrations, and configure secrets outside Git.
+2. Implement and security-review a Worker-safe CIMD transport before supporting current CIMD-only clients.
+3. Provision Better Auth organizations and their Neon company mappings.
+4. Add authenticated product, stock, supplier and purchase-order tools with role checks and confirmations.
+5. Build the four MCP App screens, then add tests/evals and run the full CI suite.
+6. Deploy to staging, verify OAuth and tenant isolation with two real test organizations, then prepare production handover.
