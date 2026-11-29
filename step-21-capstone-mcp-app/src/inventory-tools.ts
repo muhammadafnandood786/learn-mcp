@@ -1,10 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import type { AuthInfo, ServerContext } from "@modelcontextprotocol/server";
+import type { AuthInfo, RequestStateCodec, ServerContext } from "@modelcontextprotocol/server";
 import { acceptedContent, inputRequired, inputResponse } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
 import { requireRole } from "./tenant";
-import { withTenantAuditDb, withTenantDb } from "./db";
+import { recordAuditEvent, withTenantAuditDb, withTenantDb } from "./db";
 import { getCachedSupplierList, type SupplierCache } from "./supplier-cache";
 
 export type ToolExtra = ServerContext;
@@ -30,11 +30,23 @@ function toolOk(value: unknown) {
 }
 const orgInput = z.string().min(1).max(128);
 const idInput = z.string().uuid();
+interface MovementConfirmationState {
+  purpose: "stock_movement_confirmation";
+  organizationId: string;
+  operationId: string;
+  argsHash: string;
+}
+
+async function hashMovementArguments(args: Record<string, unknown>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(args)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 const movementConfirmationSchema = z.object({
   confirmed: z.boolean().meta({ title: "Confirm stock movement" }),
 });
 
-export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
+export function registerInventoryTools(server: McpServer, env: InventoryEnv, stateCodec: RequestStateCodec<MovementConfirmationState>) {
   server.registerTool("list_products", {
     description: "List or search active products in one organization. organization_id is checked against the signed-in user's membership.",
     inputSchema: z.object({ organization_id: orgInput, search: z.string().max(120).optional(), limit: z.number().int().min(1).max(100).default(50) }),
@@ -91,22 +103,48 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
   });
 
   server.registerTool("record_stock_movement", {
-    description: "Record a stock receipt, sale, return or signed adjustment. Use negative quantity_delta for a sale or stock decrease.",
+    description: "Record a stock receipt, sale, return or signed adjustment. The server elicits explicit confirmation before changing the stock ledger; retries are HMAC-bound and idempotent.",
     inputSchema: z.object({
       organization_id: orgInput, product_id: idInput,
       movement_type: z.enum(["receipt", "sale", "adjustment", "return"]),
       quantity_delta: z.number().finite().refine((value) => value !== 0, "quantity_delta cannot be zero"),
       reference: z.string().max(160).optional(), notes: z.string().max(1000).optional(),
     }),
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async ({ organization_id, product_id, movement_type, quantity_delta, reference, notes }, extra: ToolExtra) => {
     try {
-      const confirmationView = inputResponse(extra.mcpReq?.inputResponses, "confirm");
-      if (confirmationView.kind === "elicit" && confirmationView.action !== "accept") {
-        return { resultType: "complete" as const, isError: true, content: [{ type: "text" as const, text: "Stock movement cancelled; no inventory change was made." }] };
+      const principal = await getPrincipal(env, organization_id, extra);
+      const argsHash = await hashMovementArguments({
+        organization_id, product_id, movement_type, quantity_delta,
+        reference: reference ?? null, notes: notes ?? null,
+      });
+      const state = extra.mcpReq.requestState<MovementConfirmationState>();
+      if (state && (
+        state.purpose !== "stock_movement_confirmation" ||
+        state.organizationId !== organization_id ||
+        state.argsHash !== argsHash ||
+        !state.operationId
+      )) {
+        throw new Error("FORBIDDEN: confirmation state does not match this stock movement");
       }
-      const confirmation = acceptedContent(extra.mcpReq?.inputResponses, "confirm", movementConfirmationSchema);
-      if (confirmation?.confirmed !== true) {
+
+      const confirmationView = inputResponse(extra.mcpReq.inputResponses, "confirm");
+      if (confirmationView.kind === "elicit" && confirmationView.action !== "accept") {
+        return {
+          resultType: "complete" as const,
+          isError: true,
+          content: [{ type: "text" as const, text: "Stock movement cancelled; no inventory change was made." }],
+        };
+      }
+
+      const confirmation = acceptedContent(extra.mcpReq.inputResponses, "confirm", movementConfirmationSchema);
+      if (!state || confirmation?.confirmed !== true) {
+        const pendingState: MovementConfirmationState = state ?? {
+          purpose: "stock_movement_confirmation",
+          organizationId: organization_id,
+          operationId: crypto.randomUUID(),
+          argsHash,
+        };
         return inputRequired({
           inputRequests: {
             confirm: inputRequired.elicit({
@@ -114,16 +152,44 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
               requestedSchema: movementConfirmationSchema,
             }),
           },
+          requestState: await stateCodec.mint(pendingState, extra),
         });
       }
-      const principal = await getPrincipal(env, organization_id, extra);
-      const result = await withTenantAuditDb(env, principal, "stock_movement.recorded", "stock_movement", (client) => client.query(
-        `INSERT INTO stock_movements
-         (company_id, product_id, movement_type, quantity_delta, reference, notes, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, product_id, movement_type, quantity_delta::text AS quantity_delta, created_at`,
-        [principal.companyId, product_id, movement_type, quantity_delta, reference ?? null, notes ?? null, principal.userId]));
-      return toolOk(result.rows[0]);
+
+      const created = await withTenantDb(env, principal, async (client) => {
+        const existing = await client.query(
+          `SELECT id, product_id, movement_type, quantity_delta::text AS quantity_delta, created_at
+           FROM stock_movements WHERE company_id = $1 AND operation_id = $2 LIMIT 1`,
+          [principal.companyId, state.operationId],
+        );
+        if (existing.rows[0]) return existing.rows[0];
+
+        const result = await client.query(
+          `INSERT INTO stock_movements
+           (company_id, product_id, movement_type, quantity_delta, reference, notes, created_by, operation_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (company_id, operation_id) WHERE operation_id IS NOT NULL DO NOTHING
+           RETURNING id, product_id, movement_type, quantity_delta::text AS quantity_delta, created_at`,
+          [principal.companyId, product_id, movement_type, quantity_delta, reference ?? null, notes ?? null, principal.userId, state.operationId],
+        );
+        if (result.rows[0]) {
+          const row = result.rows[0] as { id: string; movement_type: string; quantity_delta: string };
+          await recordAuditEvent(client, principal, "stock_movement.recorded", "stock_movement", row.id, {
+            operation_id: state.operationId,
+            movement_type: row.movement_type,
+            quantity_delta: row.quantity_delta,
+          });
+          return row;
+        }
+        const duplicate = await client.query(
+          `SELECT id, product_id, movement_type, quantity_delta::text AS quantity_delta, created_at
+           FROM stock_movements WHERE company_id = $1 AND operation_id = $2 LIMIT 1`,
+          [principal.companyId, state.operationId],
+        );
+        if (!duplicate.rows[0]) throw new Error("STOCK_MOVEMENT_WRITE_FAILED");
+        return duplicate.rows[0];
+      });
+      return toolOk(created);
     } catch (error) { return toolError(error); }
   });
 
