@@ -8,7 +8,7 @@
     "deploy": "npm run build:ui && wrangler deploy",
     "typecheck": "npm run build:ui && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "build:ui": "esbuild src/ui/app.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/app.txt"
+    "build:ui": "esbuild src/ui/app.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/app.txt && esbuild src/ui/auth-flow.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/auth-flow.txt"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.29",
