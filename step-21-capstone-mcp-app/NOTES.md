@@ -82,6 +82,7 @@ See `AUTH_SETUP.md`, `DATABASE.md` and `DEPLOYMENT.md`. Cloudflare D1 and KV nam
 
 - Unit tests: passed in GitHub Actions at commit `c2a8a29`.
 - TypeScript typecheck and MCP App bundling: passed in GitHub Actions at commit `c2a8a29`; host rendering remains unverified.
+- Better Auth D1 migration `0001_auth_schema.sql`: generated, committed and locally validated with SQLite; not yet applied to a remote D1 database.
 - Neon migrations: authored; not yet applied.
 - Two-tenant RLS integration test: authored; not yet executed.
 - OAuth flow: code foundation exists; CIMD Worker transport is blocked pending a supported pinned-IP HTTPS boundary. See `CIMD_WORKER_DECISION.md`. End-to-end client authorization is not complete.
