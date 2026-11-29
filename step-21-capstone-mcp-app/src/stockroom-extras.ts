@@ -16,7 +16,7 @@ export function registerStockroomExtras(server: McpServer, env: MembershipEnv) {
       mimeType: "application/json",
     },
     async (uri, variables, ctx) => {
-      const principal = await getPrincipal(env, String(variables.organizationId), { authInfo: ctx.authInfo } as ToolExtra);
+      const principal = await getPrincipal(env, String(variables.organizationId), { http: { authInfo: ctx.http?.authInfo } } as ToolExtra);
       const result = await withTenantDb(env, principal, (client) =>
         client.query(
           "SELECT id, sku, name, description, unit, reorder_point::text AS reorder_point FROM products WHERE active = true ORDER BY name",
