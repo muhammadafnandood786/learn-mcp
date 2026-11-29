@@ -8,16 +8,6 @@ CREATE TABLE IF NOT EXISTS companies (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS company_members (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  company_id uuid NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-  user_id text NOT NULL,
-  role text NOT NULL CHECK (role IN ('manager', 'staff')),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (company_id, user_id),
-  UNIQUE (company_id, id)
-);
-
 CREATE TABLE IF NOT EXISTS products (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -94,7 +84,6 @@ CREATE TABLE IF NOT EXISTS purchase_order_items (
   UNIQUE (company_id, purchase_order_id, product_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_members_user ON company_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_products_company_active ON products(company_id, active);
 CREATE INDEX IF NOT EXISTS idx_suppliers_company_active ON suppliers(company_id, active);
 CREATE INDEX IF NOT EXISTS idx_movements_company_product_date ON stock_movements(company_id, product_id, created_at DESC);
@@ -112,7 +101,6 @@ WHERE p.active = true
 GROUP BY p.company_id, p.id, p.sku, p.name, p.unit, p.reorder_point;
 
 ALTER TABLE companies ENABLE ROW LEVEL SECURITY;
-ALTER TABLE company_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE suppliers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
@@ -120,7 +108,6 @@ ALTER TABLE purchase_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE purchase_order_items ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE companies FORCE ROW LEVEL SECURITY;
-ALTER TABLE company_members FORCE ROW LEVEL SECURITY;
 ALTER TABLE products FORCE ROW LEVEL SECURITY;
 ALTER TABLE suppliers FORCE ROW LEVEL SECURITY;
 ALTER TABLE stock_movements FORCE ROW LEVEL SECURITY;
@@ -131,11 +118,6 @@ DROP POLICY IF EXISTS tenant_companies ON companies;
 CREATE POLICY tenant_companies ON companies
   USING (id = nullif(current_setting('app.company_id', true), '')::uuid)
   WITH CHECK (id = nullif(current_setting('app.company_id', true), '')::uuid);
-
-DROP POLICY IF EXISTS tenant_company_members ON company_members;
-CREATE POLICY tenant_company_members ON company_members
-  USING (company_id = nullif(current_setting('app.company_id', true), '')::uuid)
-  WITH CHECK (company_id = nullif(current_setting('app.company_id', true), '')::uuid);
 
 DROP POLICY IF EXISTS tenant_products ON products;
 CREATE POLICY tenant_products ON products
