@@ -106,6 +106,23 @@ export async function resolveTenantPrincipal(
   }
 }
 
+/** Append one tenant-scoped audit event inside the caller's active transaction. */
+export async function recordAuditEvent(
+  client: PoolClient,
+  principal: TenantPrincipal,
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  details: Record<string, unknown> = {},
+): Promise<void> {
+  await client.query(
+    `INSERT INTO audit_events
+      (company_id, actor_user_id, action, entity_type, entity_id, details)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+    [principal.companyId, principal.userId, action, entityType, entityId, JSON.stringify(details)],
+  );
+}
+
 export async function withTenantDb<T>(
   env: Env,
   untrustedPrincipal: TenantPrincipal,
