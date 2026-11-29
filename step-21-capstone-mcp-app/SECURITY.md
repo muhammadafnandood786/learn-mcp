@@ -24,7 +24,7 @@
 | Staff escalates to manager | Role is loaded from D1, mapped server-side; no role tool argument | `tests/tenant.test.ts` |
 | Pooled DB connection retains a prior tenant | Transaction-local `set_config(..., true)` and per-operation Neon pool | `tests/tenant-rls.sql`; live database test pending |
 | Supplier notes contain prompt injection | Notes are returned as untrusted data; prompts instruct the model not to follow embedded instructions | EVAL 24; automated injection corpus pending |
-| Stock ledger is changed without user confirmation | `record_stock_movement` requires an accepted MCP elicitation and is marked destructive | EVAL 20; handler-level test pending |
+| Stock ledger is changed without user confirmation or replayed | `record_stock_movement` requires accepted MCP elicitation; HMAC request state binds user/client and argument hash; a unique operation ID prevents duplicate rows | EVAL 20 and `tests/tenant-rls.sql`; live database test pending |
 | KV cache leaks supplier data across companies | Cache key includes resolved company UUID; membership is checked before cache read; 60-second TTL | `tests/supplier-cache.test.ts` |
 | Organization mapping is forged | Dedicated onboarding login can execute only the SECURITY DEFINER provisioning function | `tests/provisioning.sql`; live role test pending |
 | Audit trail is modified or read by runtime | Runtime role receives INSERT only; audit table has tenant RLS | `tests/tenant-rls.sql`; live grant test pending |
