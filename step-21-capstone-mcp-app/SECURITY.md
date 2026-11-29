@@ -31,7 +31,7 @@
 
 ## Known security gates
 
-1. CIMD metadata fetching is not implemented for Cloudflare Workers. Do not use the Node transport in Workers and do not enable unauthenticated DCR as a workaround.
+1. CIMD metadata fetching is blocked pending a reviewed pinned-IP HTTPS transport. Standard Fetch after a DNS pre-check is vulnerable to rebinding; do not use the Node transport in Workers or enable unauthenticated DCR. See `CIMD_WORKER_DECISION.md` for the full threat boundary and release tests.
 2. Sign-in/consent routes and OAuth token verification have not passed an end-to-end test.
 3. D1 schema, Neon migrations, runtime grants and organization mappings have not been provisioned.
 4. Inventory tools are registered but cannot access tenant data until the D1 and Neon mapping setup is completed.
