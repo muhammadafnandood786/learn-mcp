@@ -95,7 +95,7 @@ CREATE INDEX IF NOT EXISTS idx_suppliers_company_active ON suppliers(company_id,
 CREATE INDEX IF NOT EXISTS idx_movements_company_product_date ON stock_movements(company_id, product_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_company_status_date ON purchase_orders(company_id, status, created_at DESC);
 
--- The view respects base-table RLS. Inventory is derived from the immutable movement ledger.
+-- The view respects base-table RLS. Inventory is derived from the movement ledger.
 CREATE OR REPLACE VIEW stock_balances WITH (security_invoker = true) AS
 SELECT
   p.company_id,
@@ -113,6 +113,7 @@ WHERE p.active = true
 GROUP BY p.company_id, p.id, p.sku, p.name, p.unit, p.reorder_point;
 
 -- Tenant isolation: every runtime transaction must set app.company_id locally.
+ALTER TABLE companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE company_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE suppliers ENABLE ROW LEVEL SECURITY;
@@ -120,12 +121,18 @@ ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE purchase_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE purchase_order_items ENABLE ROW LEVEL SECURITY;
 
+ALTER TABLE companies FORCE ROW LEVEL SECURITY;
 ALTER TABLE company_members FORCE ROW LEVEL SECURITY;
 ALTER TABLE products FORCE ROW LEVEL SECURITY;
 ALTER TABLE suppliers FORCE ROW LEVEL SECURITY;
 ALTER TABLE stock_movements FORCE ROW LEVEL SECURITY;
 ALTER TABLE purchase_orders FORCE ROW LEVEL SECURITY;
 ALTER TABLE purchase_order_items FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS tenant_companies ON companies;
+CREATE POLICY tenant_companies ON companies
+  USING (id = nullif(current_setting('app.company_id', true), '')::uuid)
+  WITH CHECK (id = nullif(current_setting('app.company_id', true), '')::uuid);
 
 DROP POLICY IF EXISTS tenant_company_members ON company_members;
 CREATE POLICY tenant_company_members ON company_members
