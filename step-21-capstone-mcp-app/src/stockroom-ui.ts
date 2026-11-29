@@ -39,7 +39,7 @@ export function registerStockroomUi(server: McpServer) {
       server,
       "stockroom-" + name,
       uri,
-      { prefersBorder: true },
+      { _meta: { ui: { prefersBorder: true } } },
       async (requestedUri) => ({
         contents: [{ uri: requestedUri.href, mimeType: RESOURCE_MIME_TYPE, text: html(name) }],
       }),
