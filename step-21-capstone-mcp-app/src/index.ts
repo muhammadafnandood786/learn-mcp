@@ -3,6 +3,7 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { createRequestStateCodec } from "@modelcontextprotocol/server";
 import { createAuth } from "./auth";
 import type { InventoryEnv } from "./inventory-tools";
 import { registerInventoryTools } from "./inventory-tools";
@@ -18,7 +19,15 @@ interface WorkerExecutionContext {
 }
 
 function createServer(env: Env) {
-  const server = new McpServer({ name: "stockroom-inventory", version: "0.4.0" });
+  const stateKey = new TextEncoder().encode(env.BETTER_AUTH_SECRET ?? "").slice(0, 32);
+  const movementStateCodec = createRequestStateCodec<{ purpose: string; operationId: string; argsHash: string }>({
+    key: stateKey,
+    ttlSeconds: 300,
+  });
+  const server = new McpServer(
+    { name: "stockroom-inventory", version: "0.4.0" },
+    { requestState: { verify: movementStateCodec.verify } },
+  );
   server.registerTool(
     "health_check",
     {
@@ -33,7 +42,7 @@ function createServer(env: Env) {
       }],
     }),
   );
-  registerInventoryTools(server, env);
+  registerInventoryTools(server, env, movementStateCodec);
   registerStockroomExtras(server, env);
   registerStockroomUi(server);
   return server;
