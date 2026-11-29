@@ -25,8 +25,9 @@ export async function resolveCompanyIdForOrganization(
 ): Promise<string> {
   if (!authOrganizationId) throw new Error("FORBIDDEN: organization context is required");
   const pool = getPool(env);
-  const client = await pool.connect();
+  let client: PoolClient | undefined;
   try {
+    client = await pool.connect();
     const result = await client.query(
       "SELECT company_id::text AS company_id FROM auth_company_map WHERE auth_organization_id = $1 LIMIT 1",
       [authOrganizationId],
@@ -37,7 +38,7 @@ export async function resolveCompanyIdForOrganization(
     }
     return row.company_id;
   } finally {
-    client.release();
+    client?.release();
     await pool.end();
   }
 }
@@ -96,8 +97,9 @@ export async function withTenantDb<T>(
 ): Promise<T> {
   const principal = assertTenantPrincipal(untrustedPrincipal);
   const pool = getPool(env);
-  const client = await pool.connect();
+  let client: PoolClient | undefined;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.company_id', $1, true)", [principal.companyId]);
     const result = await work(client);
@@ -107,7 +109,7 @@ export async function withTenantDb<T>(
     try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
     throw error;
   } finally {
-    client.release();
+    client?.release();
     await pool.end();
   }
 }
