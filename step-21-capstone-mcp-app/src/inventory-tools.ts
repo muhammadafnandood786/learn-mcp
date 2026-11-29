@@ -71,6 +71,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
 
   server.registerTool("get_stock_balances", {
     description: "Show current on-hand stock and reorder warnings for the selected organization.",
+    _meta: { ui: { resourceUri: "ui://stockroom/stock-table.html" } },
     inputSchema: z.object({ organization_id: orgInput, only_reorder: z.boolean().default(false), limit: z.number().int().min(1).max(200).default(100) }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   }, async ({ organization_id, only_reorder, limit }, extra: ToolExtra) => {
@@ -145,6 +146,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
 
   server.registerTool("list_purchase_orders", {
     description: "List purchase orders and their status for the selected organization.",
+    _meta: { ui: { resourceUri: "ui://stockroom/purchase-order-card.html" } },
     inputSchema: z.object({
       organization_id: orgInput,
       status: z.enum(["draft", "submitted", "partially_received", "received", "cancelled"]).optional(),
@@ -170,6 +172,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
 
   server.registerTool("create_purchase_order", {
     description: "Create a draft purchase order with line items. Manager permission is required; sending/submitting orders is a separate action.",
+    _meta: { ui: { resourceUri: "ui://stockroom/reorder-form.html" } },
     inputSchema: z.object({
       organization_id: orgInput, supplier_id: idInput,
       order_number: z.string().trim().min(1).max(80).optional(),
@@ -206,6 +209,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
 
   server.registerTool("get_inventory_summary", {
     description: "Return inventory KPIs: active products, products at/below reorder point, and open purchase orders.",
+    _meta: { ui: { resourceUri: "ui://stockroom/kpi-dashboard.html" } },
     inputSchema: z.object({ organization_id: orgInput }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   }, async ({ organization_id }, extra: ToolExtra) => {
