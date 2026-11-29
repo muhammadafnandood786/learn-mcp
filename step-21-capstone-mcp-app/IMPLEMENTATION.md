@@ -7,9 +7,10 @@
 - `requireMcpAuth` protects the MCP route; sign-in/sign-up pages and a signed-query-verified consent page are authored.
 - Neon schema and RLS migrations for companies, products, suppliers, stock movements, purchase orders, order items, and organization routing.
 - D1 membership resolver maps Better Auth owner/admin/member to Stockroom manager/staff, then resolves a Neon company mapping.
-- Authenticated MCP tools authored: list/create products, get stock balances, record stock movement, list/create suppliers, list/create draft purchase orders, and inventory KPI summary.
+- Authenticated MCP tools authored: list/create products, get stock balances, record stock movement, list/create suppliers, list/create draft purchase orders, open reorder form, and inventory KPI summary.
 - Tenant-scoped MCP resources authored: product catalog and supplier terms.
 - Starter prompts authored: weekly stock check and manager reorder plan.
+- Four MCP Apps views authored and linked to tools: stock table, reorder form, purchase-order card and KPI dashboard; text-only tool fallbacks remain available.
 - Supplier list uses a company-keyed Cloudflare KV cache with a 60-second TTL and database fallback.
 - Unit tests for identity/role mapping and role guards; GitHub Actions workflow runs typecheck and unit tests.
 - Setup, security, client brief, architecture and evaluation notes documented.
@@ -19,7 +20,7 @@
 - Worker-safe CIMD client-metadata transport. DCR remains disabled; current CIMD-only client authorization is not ready.
 - Better Auth D1 schema generation/application and D1 resource provisioning.
 - Neon migrations, runtime role, organization onboarding and company mapping seed flow have not been executed.
-- MCP Apps visual screens: stock table, reorder form, purchase-order card and KPI dashboard.
+- MCP Apps screens are authored and bundled during typecheck/deploy; CI validation and host rendering still need verification.
 - TypeScript and unit-test CI are being iterated; latest run status must be checked before claiming a pass.
 - Two-tenant RLS SQL integration test is authored but not run against Neon.
 - OAuth end-to-end tests in Claude/ChatGPT, Cloudflare deployment and live endpoint verification.
