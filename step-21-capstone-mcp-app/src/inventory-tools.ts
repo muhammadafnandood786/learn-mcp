@@ -5,9 +5,9 @@ import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
 import { requireRole } from "./tenant";
 import { withTenantDb } from "./db";
 
-type ToolExtra = { authInfo?: AuthInfo };
+export type ToolExtra = { authInfo?: AuthInfo };
 
-async function getPrincipal(env: MembershipEnv, organizationId: string, extra: ToolExtra) {
+export async function getPrincipal(env: MembershipEnv, organizationId: string, extra: ToolExtra) {
   const authInfo = extra.authInfo as (AuthInfo & { extra?: { subject?: unknown } }) | undefined;
   const subject = authInfo?.extra?.subject;
   if (typeof subject !== "string" || !subject) throw new Error("UNAUTHENTICATED: verified user identity is missing");
