@@ -24,7 +24,18 @@ GRANT SELECT, INSERT, UPDATE ON companies, company_members, products, suppliers,
 GRANT SELECT ON stock_balances, auth_company_map TO stockroom_runtime;
 ```
 
-The runtime role must not receive INSERT, UPDATE, DELETE, or TRUNCATE on `auth_company_map`. Provisioning code with a separate trusted credential creates the mapping row after an organization and company have been created.
+The runtime role must not receive INSERT, UPDATE, DELETE, or TRUNCATE on `auth_company_map`, and must not receive EXECUTE on the provisioning function.
+
+Create a separate login role for Better Auth's organization-created hook. It receives no direct table grants; it can execute only the narrow SECURITY DEFINER provisioning function:
+
+```sql
+CREATE ROLE stockroom_onboarding LOGIN PASSWORD 'REPLACE_OUTSIDE_GIT';
+GRANT CONNECT ON DATABASE neondb TO stockroom_onboarding;
+GRANT USAGE ON SCHEMA public TO stockroom_onboarding;
+GRANT EXECUTE ON FUNCTION provision_stockroom_company(text, text) TO stockroom_onboarding;
+```
+
+Set `ONBOARDING_DATABASE_URL` to this restricted role's connection string. The function sets the new company UUID as transaction-local tenant context, inserts the company under the existing RLS policy, and creates the organization map. It is idempotent for an organization ID.
 
 Set the Worker `DATABASE_URL` secret to the runtime role's connection string, not the migration owner's URL.
 
@@ -38,7 +49,7 @@ The organization ID is only a selection hint supplied by the caller; it does not
 - Better Auth `member` → Stockroom `staff`
 - Unknown roles → denied
 
-Create a row in `auth_company_map` only from a trusted onboarding/provisioning operation. Never let an ordinary MCP tool create or edit this mapping.
+Better Auth's `afterCreateOrganization` hook calls `provision_stockroom_company` through the restricted onboarding role. Never let an ordinary MCP tool create or edit this mapping.
 
 ## Tenant transaction contract
 
