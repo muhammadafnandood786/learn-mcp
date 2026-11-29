@@ -73,4 +73,4 @@ Company creation and first-manager membership require a separate, narrowly scope
 
 ## Verification status
 
-The Neon migrations and helper code are committed, but neither migration has been run against a Neon database. The D1 schema has not yet been generated/applied. Runtime grants, company provisioning, cross-tenant integration tests, and live deployment remain pending.
+The Neon migrations and helper code are committed, but migrations 0001–0003 have not been run against a Neon database. After applying them and the runtime grants, run `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/provisioning.sql` and `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/tenant-rls.sql` in a disposable database. The two-tenant test expects `stockroom_runtime` to have the documented restricted grants. The D1 schema has not yet been generated/applied. Runtime grants, company provisioning, cross-tenant integration tests, and live deployment remain pending.
