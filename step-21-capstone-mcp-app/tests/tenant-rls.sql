@@ -66,6 +66,19 @@ BEGIN
     WHEN insufficient_privilege THEN
       NULL; -- Expected RLS rejection (SQLSTATE 42501).
   END;
-END $$;
+  BEGIN
+    INSERT INTO audit_events (company_id, actor_user_id, action, entity_type)
+    VALUES (
+      '00000000-0000-0000-0000-00000000000b',
+      'test-user-a',
+      'cross_tenant.test',
+      'product'
+    );
+    RAISE EXCEPTION 'RLS FAILURE: cross-tenant audit insert unexpectedly succeeded';
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      NULL; -- Expected RLS rejection (SQLSTATE 42501).
+  END;
+END $;
 
 ROLLBACK;
