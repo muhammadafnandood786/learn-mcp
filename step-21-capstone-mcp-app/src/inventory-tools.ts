@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import type { AuthInfo } from "@modelcontextprotocol/server";
+import type { ServerContext } from "@modelcontextprotocol/server";
 import { acceptedContent, inputRequired, inputResponse } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
@@ -7,10 +7,7 @@ import { requireRole } from "./tenant";
 import { withTenantAuditDb, withTenantDb } from "./db";
 import { getCachedSupplierList, type SupplierCache } from "./supplier-cache";
 
-export type ToolExtra = {
-  http?: { authInfo?: AuthInfo };
-  mcpReq?: { inputResponses?: Record<string, unknown> };
-};
+export type ToolExtra = ServerContext;
 export interface InventoryEnv extends MembershipEnv { SUPPLIER_CACHE?: SupplierCache; }
 
 export async function getPrincipal(env: MembershipEnv, organizationId: string, extra: ToolExtra) {
