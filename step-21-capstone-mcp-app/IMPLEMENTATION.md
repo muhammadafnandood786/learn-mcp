@@ -15,7 +15,8 @@
 - Authentication/OAuth and verified company membership resolution.
 - MCP inventory business tools and write confirmations.
 - MCP Apps UI resources/screens.
-- Automated unit, integration, and cross-tenant tests.
+- Automated unit tests and executed integration tests.
+- A manual two-tenant RLS SQL integration check is authored at `tests/tenant-rls.sql` but has not been run against Neon.
 - Migration execution against a provisioned Neon database.
 - Cloudflare deployment and live endpoint verification.
 - Costed pricing, screenshots, and demo recording.
