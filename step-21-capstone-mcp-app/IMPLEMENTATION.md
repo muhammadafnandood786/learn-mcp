@@ -14,6 +14,7 @@
 - Four MCP Apps views authored and linked to tools: stock table, reorder form, purchase-order card and KPI dashboard; text-only tool fallbacks remain available.
 - Supplier list uses a company-keyed Cloudflare KV cache with a 60-second TTL and database fallback.
 - Product, supplier, stock-movement and draft purchase-order writes append tenant-scoped audit events atomically.
+- Stock-movement confirmation uses modern MCP `input_required`, HMAC-signed user-bound request state and a unique operation ID to prevent replayed duplicate ledger entries.
 - Unit tests for identity/role mapping and role guards; GitHub Actions workflow runs typecheck and unit tests.
 - Setup, security, client brief, architecture and evaluation notes documented.
 
