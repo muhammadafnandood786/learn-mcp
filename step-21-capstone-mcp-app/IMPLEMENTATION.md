@@ -7,12 +7,12 @@
 - PostgreSQL migration for companies, memberships, products, suppliers, stock movements, purchase orders, and order items.
 - Tenant-scoped RLS policies and same-company composite foreign keys.
 - Tenant principal and role guard types.
-- Neon serverless connection pool and transaction-scoped tenant DB helper.
+- Server-side company membership resolver and transaction-scoped Neon tenant DB helper.
 - Security baseline, database setup guide, and client acceptance-test plan.
 
 ## Not yet implemented or verified
 
-- Authentication/OAuth and verified company membership resolution.
+- Authentication/OAuth token verification and wiring verified auth claims into the company membership resolver.
 - MCP inventory business tools and write confirmations.
 - MCP Apps UI resources/screens.
 - Automated unit tests and executed integration tests.
