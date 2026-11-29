@@ -20,7 +20,7 @@ interface WorkerExecutionContext {
 
 function createServer(env: Env) {
   const stateKey = new TextEncoder().encode(env.BETTER_AUTH_SECRET ?? "").slice(0, 32);
-  const movementStateCodec = createRequestStateCodec<{ purpose: string; operationId: string; argsHash: string }>({
+  const movementStateCodec = createRequestStateCodec<{ purpose: "stock_movement_confirmation"; organizationId: string; operationId: string; argsHash: string }>({
     key: stateKey,
     ttlSeconds: 300,
     bind: (ctx) => {
