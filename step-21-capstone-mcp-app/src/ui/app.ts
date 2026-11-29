@@ -145,6 +145,11 @@ app.ontoolinput = (params) => {
 };
 
 app.ontoolresult = (result) => {
+  if (result.isError) {
+    const message = result.content?.find((item) => item.type === "text")?.text ?? "The request failed.";
+    if (root) root.innerHTML = `<p class="error">${escapeHtml(message)}</p>`;
+    return;
+  }
   latestData = parseResult(result);
   render(latestData);
 };
