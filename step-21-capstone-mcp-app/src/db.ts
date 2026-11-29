@@ -1,5 +1,5 @@
 import { Pool, neonConfig } from "@neondatabase/serverless";
-import type { TenantPrincipal } from "./tenant";
+import type { CompanyRole, TenantPrincipal } from "./tenant";
 import { assertTenantPrincipal } from "./tenant";
 
 export interface Env {
@@ -20,6 +20,46 @@ function getPool(env: Env): Pool {
     pool = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
   }
   return pool;
+}
+
+/**
+ * Resolve a requested active company against a verified user identity.
+ * verifiedUserId must come from validated auth claims; requestedCompanyId is only
+ * a membership lookup hint. RLS ensures only that company's membership rows show.
+ */
+export async function resolveTenantPrincipal(
+  env: Env,
+  verifiedUserId: string,
+  requestedCompanyId: string,
+): Promise<TenantPrincipal> {
+  if (!verifiedUserId) {
+    throw new Error("UNAUTHENTICATED: verified user identity is required");
+  }
+  const client = await getPool(env).connect();
+
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT set_config('app.company_id', $1, true)", [requestedCompanyId]);
+    const result = await client.query(
+      "SELECT role FROM company_members WHERE company_id = $1 AND user_id = $2 LIMIT 1",
+      [requestedCompanyId, verifiedUserId],
+    );
+    const row = result.rows[0] as { role?: CompanyRole } | undefined;
+    if (!row || (row.role !== "manager" && row.role !== "staff")) {
+      throw new Error("FORBIDDEN: no active membership in the requested company");
+    }
+    await client.query("COMMIT");
+    return { userId: verifiedUserId, companyId: requestedCompanyId, role: row.role };
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**
