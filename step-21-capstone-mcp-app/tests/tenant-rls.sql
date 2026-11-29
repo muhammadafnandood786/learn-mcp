@@ -1,6 +1,6 @@
 -- Manual integration test for PostgreSQL tenant isolation.
 -- Prerequisites:
---   1. migrations/0001_inventory_core.sql has been applied.
+--   1. migrations/0001, 0002 and 0003 have been applied.
 --   2. stockroom_runtime exists, is not owner/superuser/BYPASSRLS.
 --   3. stockroom_runtime has the documented table privileges.
 -- Run as the migration/owner role in a disposable test database.
