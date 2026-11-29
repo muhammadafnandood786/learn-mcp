@@ -10,8 +10,9 @@ export interface TenantPrincipal {
 
 /** Map Better Auth's default organization roles to the product's two roles. */
 export function mapBetterAuthRole(role: string): CompanyRole {
-  if (role === "owner" || role === "admin" || role === "manager") return "manager";
-  if (role === "member" || role === "staff") return "staff";
+  const roles = role.split(",").map((item) => item.trim()).filter(Boolean);
+  if (roles.some((item) => item === "owner" || item === "admin" || item === "manager")) return "manager";
+  if (roles.some((item) => item === "member" || item === "staff")) return "staff";
   throw new Error("FORBIDDEN: unsupported organization role");
 }
 
