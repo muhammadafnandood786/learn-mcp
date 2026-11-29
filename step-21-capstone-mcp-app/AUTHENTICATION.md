@@ -28,9 +28,11 @@ Better Auth's default Organization roles map to product roles: `owner` and `admi
 
 ## Client registration security
 
-CIMD is the recommended current MCP client registration method. Its secure metadata fetch transport is not yet implemented for Cloudflare Workers. The Node-only transport must not be copied into Workers because it does not provide the required address-pinning boundary.
+CIMD is the recommended current MCP client registration method, but its secure metadata fetch transport is not implemented for this Cloudflare Workers runtime. The Node-only transport must not be copied into Workers. A DNS pre-check followed by standard `fetch()` is also unsafe because it does not pin the connected peer and permits DNS rebinding.
 
-Dynamic Client Registration remains disabled. Until a Worker-safe CIMD transport is added and tested, current CIMD-based client authorization is not ready for production. Do not enable unauthenticated DCR as a shortcut.
+The full platform/security decision, safe completion paths and acceptance tests are recorded in `CIMD_WORKER_DECISION.md`. This is a deliberate fail-closed blocker, not an implemented transport.
+
+Dynamic Client Registration remains disabled. Do not enable unauthenticated DCR as a shortcut. Do not claim Claude/ChatGPT CIMD OAuth compatibility until a pinned-IP transport is independently reviewed and tested on the production Workers edge.
 
 ## Known blockers
 
