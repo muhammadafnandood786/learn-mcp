@@ -33,7 +33,7 @@ The principal passed to this function must be created only after:
 1. verifying the user's authentication token/session;
 2. reading the active company from trusted auth/session state;
 3. confirming that the authenticated user has a membership row for that company; and
-4. loading the role from the database, not from the client request.
+4. call `resolveTenantPrincipal`, which reads the membership role under the selected company's RLS context; never accept a role from the client.
 
 Do not expose `company_id`, `user_id`, or `role` as authority-bearing MCP tool inputs.
 
