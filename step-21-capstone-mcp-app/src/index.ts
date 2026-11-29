@@ -85,13 +85,14 @@ function oauthQuery(){
  const keys=new Set(["sig","ba_param",...p.getAll("ba_param")]);
  return new URLSearchParams([...p].filter(([k])=>keys.has(k))).toString();
 }
-async function post(path,body){
+async function post(path,body,fallback){
  const response=await fetch(path,{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
  const data=await response.json().catch(()=>({}));
  if(!response.ok) throw new Error(data.message||data.error||"Request failed ("+response.status+")");
  if(data.url) location.assign(data.url);
  else if(data.data&&data.data.url) location.assign(data.data.url);
  else if(response.redirected) location.assign(response.url);
+ else if(fallback) location.assign(fallback);
  else document.getElementById("error").textContent="Request completed. If the page does not continue, restart the connection from your MCP client.";
 }
 `;
@@ -106,7 +107,7 @@ function signInPage(): Response {
   const script = signedQueryScript + `
     document.getElementById("login").addEventListener("submit",async e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
-      try{await post("/api/auth/sign-in/email",{email:f.get("email"),password:f.get("password"),oauth_query:oauthQuery()});}
+      try{const query=oauthQuery();await post("/api/auth/sign-in/email",{email:f.get("email"),password:f.get("password"),oauth_query:query},query?"":"/onboarding");}
       catch(err){document.getElementById("error").textContent=err.message;}
     });
   `;
@@ -123,11 +124,61 @@ function signUpPage(): Response {
   const script = signedQueryScript + `
     document.getElementById("signup").addEventListener("submit",async e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
-      try{await post("/api/auth/sign-up/email",{name:f.get("name"),email:f.get("email"),password:f.get("password"),oauth_query:oauthQuery()});}
+      try{const query=oauthQuery();await post("/api/auth/sign-up/email",{name:f.get("name"),email:f.get("email"),password:f.get("password"),oauth_query:query},query?"":"/onboarding");}
       catch(err){document.getElementById("error").textContent=err.message;}
     });
   `;
   return page("Create account · Stockroom", body, script);
+}
+
+function onboardingPage(): Response {
+  const body = `
+    <h1>Your Stockroom workspace</h1>
+    <p>Create a company workspace. The creator becomes its manager. Each workspace gets a separate Neon tenant automatically.</p>
+    <form id="organization-form">
+      <label>Company / organization name</label><input name="name" minlength="2" maxlength="160" required>
+      <label>Workspace URL slug</label><input name="slug" pattern="[a-z0-9-]+" required>
+      <button type="submit">Create workspace</button>
+    </form>
+    <h2>Your organizations</h2><div id="organizations"><p class="muted">Loading…</p></div>
+    <p id="error" role="alert"></p>`;
+  const script = `
+    const errorNode=document.getElementById("error");
+    const esc=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    async function api(path,method="GET",body){
+      const r=await fetch("/api/auth/"+path,{method,credentials:"include",headers:{"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||d.error||"Request failed ("+r.status+")");
+      return d;
+    }
+    async function load(){
+      try{
+        const d=await api("organization/list");
+        const orgs=Array.isArray(d)?d:(Array.isArray(d.data)?d.data:[]);
+        document.getElementById("organizations").innerHTML=orgs.length?orgs.map(o=>
+          '<article class="order"><div><h2>'+esc(o.name)+'</h2><p class="muted">Role: '+esc(o.role||"member")+'</p><small>Organization ID: '+esc(o.id)+'</small></div></article>'
+        ).join(""):"<p class='muted'>No workspaces yet. Create your first one above.</p>";
+      }catch(e){
+        if(String(e.message).includes("401"))location.assign("/sign-in");
+        else errorNode.textContent=e.message;
+      }
+    }
+    document.querySelector('[name="name"]').addEventListener("input",e=>{
+      const slug=document.querySelector('[name="slug"]');
+      if(!slug.dataset.edited)slug.value=e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    });
+    document.querySelector('[name="slug"]').addEventListener("input",e=>e.target.dataset.edited="true");
+    document.getElementById("organization-form").addEventListener("submit",async e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);
+      try{
+        await api("organization/create","POST",{name:String(f.get("name")),slug:String(f.get("slug")),keepCurrentActiveOrganization:true});
+        errorNode.textContent="Workspace created and inventory tenant provisioned.";
+        await load();
+      }catch(err){errorNode.textContent=err.message;}
+    });
+    load();
+  `;
+  return page("Your Stockroom workspace", body, script);
 }
 
 async function consentPage(request: Request, auth: ReturnType<typeof createAuth>): Promise<Response> {
@@ -200,6 +251,7 @@ export default {
     }
     if (url.pathname === "/sign-in" && request.method === "GET") return signInPage();
     if (url.pathname === "/sign-up" && request.method === "GET") return signUpPage();
+    if (url.pathname === "/onboarding" && request.method === "GET") return onboardingPage();
     if (url.pathname === "/consent" && request.method === "GET") return consentPage(request, auth);
 
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
