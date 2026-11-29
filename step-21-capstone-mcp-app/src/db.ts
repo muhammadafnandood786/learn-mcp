@@ -7,36 +7,50 @@ export interface Env {
 }
 
 type NeonClient = Awaited<ReturnType<Pool["connect"]>>;
-
 neonConfig.webSocketConstructor = WebSocket;
-
 let pool: Pool | undefined;
 
 function getPool(env: Env): Pool {
   if (!env.DATABASE_URL) {
     throw new Error("DATABASE_NOT_CONFIGURED: set DATABASE_URL as a Worker secret");
   }
-  if (!pool) {
-    pool = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
-  }
+  if (!pool) pool = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
   return pool;
 }
 
+/** Internal routing lookup only. Caller must already have verified D1 membership. */
+export async function resolveCompanyIdForOrganization(
+  env: Env,
+  authOrganizationId: string,
+): Promise<string> {
+  if (!authOrganizationId) throw new Error("FORBIDDEN: organization context is required");
+  const client = await getPool(env).connect();
+  try {
+    const result = await client.query(
+      "SELECT company_id::text AS company_id FROM auth_company_map WHERE auth_organization_id = $1 LIMIT 1",
+      [authOrganizationId],
+    );
+    const row = result.rows[0] as { company_id?: string } | undefined;
+    if (!row?.company_id) {
+      throw new Error("TENANT_NOT_PROVISIONED: this organization is not linked to an inventory company");
+    }
+    return row.company_id;
+  } finally {
+    client.release();
+  }
+}
+
 /**
- * Resolve a requested active company against a verified user identity.
- * verifiedUserId must come from validated auth claims; requestedCompanyId is only
- * a membership lookup hint. RLS ensures only that company's membership rows show.
+ * Legacy membership resolver retained for migration/testing only.
+ * New MCP requests must use resolveAuthenticatedTenant() which verifies D1 membership.
  */
 export async function resolveTenantPrincipal(
   env: Env,
   verifiedUserId: string,
   requestedCompanyId: string,
 ): Promise<TenantPrincipal> {
-  if (!verifiedUserId) {
-    throw new Error("UNAUTHENTICATED: verified user identity is required");
-  }
+  if (!verifiedUserId) throw new Error("UNAUTHENTICATED: verified user identity is required");
   const client = await getPool(env).connect();
-
   try {
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.company_id', $1, true)", [requestedCompanyId]);
@@ -51,22 +65,13 @@ export async function resolveTenantPrincipal(
     await client.query("COMMIT");
     return { userId: verifiedUserId, companyId: requestedCompanyId, role: row.role };
   } catch (error) {
-    try {
-      await client.query("ROLLBACK");
-    } catch {
-      // Preserve the original error.
-    }
+    try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
     throw error;
   } finally {
     client.release();
   }
 }
 
-/**
- * Run all work inside one transaction with a transaction-local tenant setting.
- * principal must come from verified auth + a server-side membership lookup.
- * Never construct it from MCP tool input.
- */
 export async function withTenantDb<T>(
   env: Env,
   untrustedPrincipal: TenantPrincipal,
@@ -74,7 +79,6 @@ export async function withTenantDb<T>(
 ): Promise<T> {
   const principal = assertTenantPrincipal(untrustedPrincipal);
   const client = await getPool(env).connect();
-
   try {
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.company_id', $1, true)", [principal.companyId]);
@@ -82,11 +86,7 @@ export async function withTenantDb<T>(
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    try {
-      await client.query("ROLLBACK");
-    } catch {
-      // Preserve the original database error; release the connection below.
-    }
+    try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
     throw error;
   } finally {
     client.release();
