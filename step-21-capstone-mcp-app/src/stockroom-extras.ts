@@ -36,8 +36,7 @@ export function registerStockroomExtras(server: McpServer, env: MembershipEnv) {
       mimeType: "application/json",
     },
     async (uri, variables, ctx) => {
-      const principal = await getPrincipal(env, String(variables.organizationId), { authInfo: ctx.authInfo } as ToolExtra);
-      const { withTenantDb } = await import("./db");
+      const principal = await getPrincipal(env, String(variables.organizationId), { http: { authInfo: ctx.http?.authInfo } } as ToolExtra);
       const result = await withTenantDb(env, principal, (client) =>
         client.query(
           "SELECT id, name, email, phone, notes FROM suppliers WHERE active = true ORDER BY name",
@@ -55,7 +54,7 @@ export function registerStockroomExtras(server: McpServer, env: MembershipEnv) {
       argsSchema: z.object({ organization_id: z.string().min(1).max(128) }),
     },
     async ({ organization_id }, ctx) => {
-      await getPrincipal(env, organization_id, { authInfo: ctx.authInfo } as ToolExtra);
+      await getPrincipal(env, organization_id, { http: { authInfo: ctx.http?.authInfo } } as ToolExtra);
       return {
         description: "Weekly inventory review using live Stockroom tools.",
         messages: [{
@@ -84,7 +83,7 @@ export function registerStockroomExtras(server: McpServer, env: MembershipEnv) {
       argsSchema: z.object({ organization_id: z.string().min(1).max(128) }),
     },
     async ({ organization_id }, ctx) => {
-      const principal = await getPrincipal(env, organization_id, { authInfo: ctx.authInfo } as ToolExtra);
+      const principal = await getPrincipal(env, organization_id, { http: { authInfo: ctx.http?.authInfo } } as ToolExtra);
       if (principal.role !== "manager") throw new Error("FORBIDDEN: only a manager can prepare a purchase-order draft");
       return {
         description: "Manager replenishment planning prompt.",
