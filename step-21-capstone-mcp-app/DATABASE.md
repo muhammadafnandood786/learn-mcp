@@ -2,7 +2,7 @@
 
 ## Neon business database
 
-Create a Neon PostgreSQL database. Keep its owner/migration connection string private. Apply both migrations in order:
+Create a Neon PostgreSQL database. Keep its owner/migration connection string private. Apply all three migrations in order:
 
 ```bash
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_inventory_core.sql
@@ -69,7 +69,7 @@ Do not expose `company_id`, `user_id`, or `role` as authority-bearing MCP tool i
 
 ## Onboarding
 
-Company creation and first-manager membership require a separate, narrowly scoped onboarding transaction. Do not bypass RLS with the normal runtime role. Implement and test this in the authenticated onboarding service.
+The Better Auth `afterCreateOrganization` hook calls the SECURITY DEFINER `provision_stockroom_company` function using `ONBOARDING_DATABASE_URL`. The function sets the new UUID as transaction-local tenant context so the forced company RLS policy remains active, then inserts the company and organization mapping. The onboarding login has no direct table privileges. The organization creator receives the Better Auth `owner` role, which maps to Stockroom `manager`. This flow is authored but still requires live Neon execution and integration testing.
 
 ## Verification status
 
