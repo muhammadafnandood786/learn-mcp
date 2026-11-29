@@ -1,6 +1,6 @@
 -- Manual integration test for PostgreSQL tenant isolation.
 -- Prerequisites:
---   1. migrations/0001, 0002 and 0003 have been applied.
+--   1. migrations/0001 through 0004 have been applied.
 --   2. stockroom_runtime exists, is not owner/superuser/BYPASSRLS.
 --   3. stockroom_runtime has the documented table privileges.
 -- Run as the migration/owner role in a disposable test database.
@@ -60,6 +60,34 @@ BEGIN
     WHEN insufficient_privilege THEN
       NULL; -- Expected RLS rejection (SQLSTATE 42501).
   END;
+  INSERT INTO stock_movements
+    (company_id, product_id, movement_type, quantity_delta, created_by, operation_id)
+  VALUES (
+    '00000000-0000-0000-0000-00000000000a',
+    '10000000-0000-0000-0000-00000000000a',
+    'receipt',
+    1,
+    'test-user-a',
+    '20000000-0000-0000-0000-00000000000a'
+  )
+  ON CONFLICT (company_id, operation_id) WHERE operation_id IS NOT NULL DO NOTHING;
+
+  INSERT INTO stock_movements
+    (company_id, product_id, movement_type, quantity_delta, created_by, operation_id)
+  VALUES (
+    '00000000-0000-0000-0000-00000000000a',
+    '10000000-0000-0000-0000-00000000000a',
+    'receipt',
+    1,
+    'test-user-a',
+    '20000000-0000-0000-0000-00000000000a'
+  )
+  ON CONFLICT (company_id, operation_id) WHERE operation_id IS NOT NULL DO NOTHING;
+
+  IF (SELECT count(*) FROM stock_movements WHERE operation_id = '20000000-0000-0000-0000-00000000000a') <> 1 THEN
+    RAISE EXCEPTION 'IDEMPOTENCY FAILURE: repeated movement confirmation created duplicate rows';
+  END IF;
+
   BEGIN
     INSERT INTO audit_events (company_id, actor_user_id, action, entity_type)
     VALUES (
