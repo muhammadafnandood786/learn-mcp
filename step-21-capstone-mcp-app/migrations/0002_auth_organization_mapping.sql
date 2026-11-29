@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS auth_company_map (
 CREATE INDEX IF NOT EXISTS idx_auth_company_map_company
   ON auth_company_map(company_id);
 
+REVOKE ALL ON auth_company_map FROM PUBLIC;
+
 -- Runtime may read the routing map after verifying membership in Better Auth/D1.
 -- It must never be allowed to create or modify organization mappings.
 DO $$
