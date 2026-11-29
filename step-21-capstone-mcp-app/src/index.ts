@@ -3,13 +3,12 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { createAuth, type AuthEnv } from "./auth";
+import { createAuth } from "./auth";
+import type { InventoryEnv } from "./inventory-tools";
 import { registerInventoryTools } from "./inventory-tools";
 import { registerStockroomExtras } from "./stockroom-extras";
 
-export interface Env extends AuthEnv {
-  DATABASE_URL?: string;
-}
+export interface Env extends InventoryEnv {}
 
 interface WorkerExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
