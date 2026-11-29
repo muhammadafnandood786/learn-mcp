@@ -6,5 +6,17 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "stockroom-auth",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "d1/migrations"
+    }
+  ],
+  "vars": {
+    "BASE_URL": "https://REPLACE_WITH_WORKER_HOST",
+    "MCP_RESOURCE": "https://REPLACE_WITH_WORKER_HOST/mcp"
   }
 }
