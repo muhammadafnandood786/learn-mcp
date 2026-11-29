@@ -15,6 +15,20 @@
 - Runtime access to `auth_company_map` is read-only. Business writes append an `audit_events` row in the same Neon transaction; the runtime role can INSERT audit rows only and cannot read/update/delete the audit trail.
 - Supplier cache keys include the resolved company UUID and are accessed only after membership verification; TTL is 60 seconds.
 
+## Threat model and verification plan
+
+| Threat | Control in this build | Verification |
+|---|---|---|
+| A user guesses another organization's ID | D1 membership check for verified OAuth subject before Neon mapping | `tests/tenant-rls.sql` plus EVAL 23; live D1 test pending |
+| A token for another API is replayed | `requireMcpAuth` verifies issuer, expiry, resource audience and required scope | Wrong-audience/expired-token integration tests pending |
+| Staff escalates to manager | Role is loaded from D1, mapped server-side; no role tool argument | `tests/tenant.test.ts` |
+| Pooled DB connection retains a prior tenant | Transaction-local `set_config(..., true)` and per-operation Neon pool | `tests/tenant-rls.sql`; live database test pending |
+| Supplier notes contain prompt injection | Notes are returned as untrusted data; prompts instruct the model not to follow embedded instructions | EVAL 24; automated injection corpus pending |
+| Stock ledger is changed without user confirmation | `record_stock_movement` requires `confirm: true` and is marked destructive | EVAL 20; handler-level test pending |
+| KV cache leaks supplier data across companies | Cache key includes resolved company UUID; membership is checked before cache read; 60-second TTL | `tests/supplier-cache.test.ts` |
+| Organization mapping is forged | Dedicated onboarding login can execute only the SECURITY DEFINER provisioning function | `tests/provisioning.sql`; live role test pending |
+| Audit trail is modified or read by runtime | Runtime role receives INSERT only; audit table has tenant RLS | `tests/tenant-rls.sql`; live grant test pending |
+
 ## Known security gates
 
 1. CIMD metadata fetching is not implemented for Cloudflare Workers. Do not use the Node transport in Workers and do not enable unauthenticated DCR as a workaround.
