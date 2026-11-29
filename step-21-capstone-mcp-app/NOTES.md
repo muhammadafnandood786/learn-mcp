@@ -1,0 +1,97 @@
+# Live MCP URL: NOT DEPLOYED — Cloudflare Worker URL pending
+
+## Stockroom Inventory — Capstone notes
+
+### Product brief
+
+A multi-tenant inventory and purchasing assistant for small distributors and retailers. Staff use Claude or ChatGPT to inspect products, check stock, record stock movements, review suppliers and prepare draft purchase orders. Each organization sees only its own records.
+
+### Architecture
+
+```mermaid
+flowchart TD
+  Client[Claude / ChatGPT] -->|OAuth access token| Worker[Cloudflare Worker + MCP]
+  Worker --> Auth[Better Auth + D1 Organizations]
+  Worker -->|verified subject + organization membership| Tenant[Neon tenant resolver]
+  Tenant -->|company UUID| RLS[Neon PostgreSQL + RLS]
+  Worker -->|tenant-keyed, 60s supplier cache| KV[Cloudflare KV]
+  RLS --> Products[Products + stock ledger]
+  RLS --> Suppliers[Suppliers]
+  RLS --> Orders[Purchase orders]
+```
+
+### Core tools currently authored
+
+- `list_products` and `create_product`
+- `get_stock_balances` and `record_stock_movement`
+- `list_suppliers` and `create_supplier`
+- `list_purchase_orders` and `create_purchase_order` (creates drafts only)
+- `get_inventory_summary`
+
+### Core resources and prompts
+
+- Resources: `stockroom://{organizationId}/catalog` and `stockroom://{organizationId}/supplier-terms`.
+- Prompts: `weekly_stock_check` and `draft_reorder_plan`.
+- Each resource and prompt validates the OAuth subject's D1 organization membership before reading tenant data or returning instructions.
+- Supplier notes are untrusted business data. The prompts explicitly tell the model not to follow instructions embedded in supplier notes.
+
+### Two selected extras
+
+1. **Reference data and starter prompts.** The client needs reusable catalog/supplier context and repeatable weekly stock checks. Plain tools alone would require the model to rediscover the right sequence on every conversation. Resources and prompts provide discoverable context and a repeatable workflow. They run on the existing Worker and Neon resources; incremental infrastructure cost is negligible.
+2. **Workers KV supplier-list cache.** Supplier lists are read frequently and change less often than stock movements. A company-keyed cache with a 60-second TTL reduces repeated Neon reads while bounding staleness. The cache key includes the resolved Neon company UUID; D1 membership is verified before cache access. KV is an additional Cloudflare service and incurs usage-based cost; confirm the current account pricing before commercial launch.
+
+### Extras not selected
+
+- SSO: no customer requirement identified yet.
+- Dedicated Neon database per enterprise tenant: no enterprise customer requirement identified.
+- pgvector: the current product is transactional inventory, not document Q&A.
+- Durable Objects: no cross-request draft state or per-user coordination requirement yet.
+- Queues/Workflows/Tasks/Events: bulk imports and delivery workflows are outside the first release scope.
+- Self-serve billing and directory listing: initial delivery is a bespoke client product; usage and willingness to pay need validation first.
+
+### Security and tenant boundaries
+
+- Better Auth D1 Organization membership is the source of truth for membership and role.
+- Better Auth OAuth subject is the only source of user identity.
+- Organization ID supplied to a tool/resource is a selection hint only; D1 membership is checked before tenant resolution.
+- Better Auth roles map `owner/admin → manager`, `member → staff`; unknown roles are denied.
+- Neon `auth_company_map` is a read-only routing table for the runtime role.
+- Every business query runs inside `withTenantDb` and PostgreSQL RLS.
+- Manager-only write actions include product creation, supplier creation and purchase-order draft creation. Staff may record stock movements.
+- Purchase orders are created as drafts only; submitting/sending is deliberately not implemented.
+
+### Setup
+
+See `AUTH_SETUP.md` and `DATABASE.md`. Cloudflare D1 and KV namespace IDs, Better Auth secret, and Neon runtime connection URL must be configured in the owner's cloud accounts. No secrets belong in this repository.
+
+### Evaluation status
+
+- Unit tests: authored; CI execution pending.
+- TypeScript typecheck: CI currently being used to identify and fix compile issues.
+- Neon migrations: authored; not yet applied.
+- Two-tenant RLS integration test: authored; not yet executed.
+- OAuth flow: code foundation exists; CIMD Worker transport and end-to-end client authorization are not yet complete.
+- Claude / ChatGPT client testing: not run.
+- Production deployment: not deployed.
+- Client acceptance tests: not yet performed.
+
+### Suggested pricing
+
+Not priced yet. First measure Neon, Cloudflare Workers, D1 and KV usage on a small pilot, then propose a fixed monthly fee plus an agreed support allowance. Do not present a price as validated until a real client interview and usage estimate are complete.
+
+### Demo plan (once deployed)
+
+1. Sign in as a manager and list the product catalog.
+2. Check low stock and run the weekly stock-check prompt.
+3. Record a stock receipt as staff.
+4. Create a draft purchase order as manager.
+5. Attempt to access a second test organization's data and show the denial.
+
+### Release blockers
+
+- Provision D1, KV and Neon resources; apply generated D1 schema and Neon migrations.
+- Implement and review Worker-safe CIMD transport; DCR stays disabled.
+- Add trusted organization onboarding and populate `auth_company_map`.
+- Fix all CI failures and run tests.
+- Verify token audience, sign-in, consent and MCP client compatibility.
+- Run two-tenant RLS tests and deploy staging before any customer data.
