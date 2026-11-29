@@ -8,6 +8,7 @@ Create a Neon PostgreSQL database. Keep its owner/migration connection string pr
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_inventory_core.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0002_auth_organization_mapping.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0003_audit_events.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0004_stock_movement_idempotency.sql
 ```
 
 Do not put either database URL in Git, screenshots, or chat.
@@ -73,4 +74,4 @@ The Better Auth `afterCreateOrganization` hook calls the SECURITY DEFINER `provi
 
 ## Verification status
 
-The Neon migrations and helper code are committed, but migrations 0001–0003 have not been run against a Neon database. After applying them and the runtime grants, run `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/provisioning.sql` and `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/tenant-rls.sql` in a disposable database. The two-tenant test expects `stockroom_runtime` to have the documented restricted grants. The D1 schema has not yet been generated/applied. Runtime grants, company provisioning, cross-tenant integration tests, and live deployment remain pending.
+The Neon migrations and helper code are committed, but migrations 0001–0004 have not been run against a Neon database. After applying them and the runtime grants, run `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/provisioning.sql` and `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/tenant-rls.sql` in a disposable database. The two-tenant test expects `stockroom_runtime` to have the documented restricted grants. The D1 schema has not yet been generated/applied. Runtime grants, company provisioning, cross-tenant integration tests, and live deployment remain pending.
