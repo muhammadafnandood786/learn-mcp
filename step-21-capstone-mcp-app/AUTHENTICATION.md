@@ -1,49 +1,47 @@
-# Authentication and authorization design
+# Authentication and authorization
 
-## Decision
+## Current implementation
 
-Use Better Auth with its Organization plugin and Cloudflare D1 for user accounts, organizations, memberships and roles. Use Better Auth's MCP OAuth plugin as the authorization server for remote MCP clients. Keep inventory records in Neon PostgreSQL with the existing tenant RLS policies.
+- Better Auth is configured in `src/auth.ts` with Cloudflare D1, the Organization plugin, JWT plugin and the dedicated MCP OAuth plugin.
+- The Worker serves Better Auth endpoints under `/api/auth/*` and OAuth discovery endpoints under `/.well-known/*`.
+- `/mcp` accepts only HTTP POST and is wrapped by `requireMcpAuth`.
+- Access tokens are checked for signature, issuer, expiry, audience and the required `mcp:tools` scope by Better Auth's protected-resource helper.
+- The verified OAuth subject is projected into MCP `AuthInfo.extra.subject`.
+- `src/membership.ts` checks the verified subject against the Better Auth D1 `member` table and maps the approved role to the Stockroom role.
+- Neon `auth_company_map` stores a read-only mapping from Better Auth organization ID to the Neon company UUID.
 
-This follows the Step 21 core stack. Do not introduce a home-grown bearer token, trust a company ID supplied by a tool caller, or enable unauthenticated Dynamic Client Registration as a shortcut.
+## Required setup
 
-## Required components
+1. Create a Cloudflare D1 database named `stockroom-auth` and replace the placeholder ID in `wrangler.jsonc`.
+2. Generate the Better Auth schema from `src/auth.schema.ts` using the Better Auth CLI, save it under `d1/migrations`, and apply it to D1.
+3. Set `BETTER_AUTH_SECRET` and `DATABASE_URL` as Worker secrets.
+4. Set `BASE_URL` and `MCP_RESOURCE` to the actual HTTPS Worker URL and its exact `/mcp` URL.
+5. Apply the Neon migrations and create a non-owner runtime role with no RLS bypass.
+6. Provision a Neon company and a corresponding `auth_company_map` row for each Better Auth organization.
 
-- Better Auth on the same Worker, backed by a Cloudflare D1 binding.
-- Better Auth Organization plugin for company membership.
-- Better Auth JWT plugin and MCP OAuth plugin for MCP access tokens.
-- MCP SDK v2 stateless handler protected by `requireMcpAuth`.
-- One canonical HTTPS resource URL, identical in Better Auth's `mcp({ resource })` and the protected-resource verifier.
-- Client ID Metadata Documents (CIMD) for modern MCP client registration. On Workers, its metadata fetch transport must resolve and pin addresses, reject RFC 6890 special-use addresses, and refuse redirects. Do not use the Node transport unchanged on Workers.
-- Neon remains the business-data database. A verified OAuth subject is mapped to an active organization and its server-side role before any business tool executes.
+## Role mapping
 
-## Tenant and role mapping
+Better Auth's default Organization roles are mapped to product roles:
 
-The product roles are `manager` and `staff`. Better Auth's organization membership is the identity and membership source of truth. Before a tool touches Neon:
+- `owner` and `admin` → `manager`
+- `member` → `staff`
+- Any other role → denied
 
-1. Verify the OAuth access token signature, issuer, expiry and exact audience for this MCP resource.
-2. Read the verified subject from token claims; never from tool arguments.
-3. Resolve the selected organization against the authenticated user's active membership using server-side Better Auth/D1 data.
-4. Map only approved organization roles to `manager` or `staff`; deny unknown roles.
-5. Build a server-only tenant principal and set `app.company_id` transaction-locally in Neon.
-6. Enforce manager-only actions in the server handler, then let Neon RLS provide the final tenant boundary.
+The organization ID is a membership-selection hint only. The D1 query must confirm the verified OAuth subject is a member of that organization before the server resolves its Neon company.
 
-The organization-to-Neon company mapping must be explicit and unique. It must not be inferred from a caller-supplied UUID. The implementation must document and test how the D1 organization ID maps to the Neon `companies.id` UUID.
+## Client registration security
 
-## OAuth registration policy
+CIMD is the recommended current MCP client registration method. Its secure metadata fetch transport is not yet implemented for Cloudflare Workers. The Node-only `fetchClientMetadataResource` transport must not be copied into Workers because it does not provide the required address pinning boundary.
 
-Prefer CIMD per the current MCP profile. Do not enable unauthenticated DCR by default: it allows arbitrary internet users to register clients and choose their displayed names/logos. If a specific legacy client requires DCR, document the compatibility need, scope it narrowly and add abuse controls before enabling it.
+Dynamic Client Registration remains disabled. Until a Worker-safe CIMD transport and user-facing login/consent pages are complete, OAuth discovery may be served but a full interactive client authorization flow is not ready for production.
 
-## Secrets and account setup
+## Known blockers
 
-No credentials belong in Git. Required deployment configuration will include:
-- D1 database binding for Better Auth.
-- Better Auth secret (generated, stored as a Worker secret).
-- Public canonical Worker base URL and MCP resource URL.
-- Neon runtime database URL using a non-owner role with no RLS bypass.
-- Separate migration database URL, used only for migrations and never by runtime tools.
+- User-facing sign-in and consent pages are placeholders (503); they must be implemented with Better Auth's OAuth client plugin and signed `oauth_query` handling.
+- CIMD Worker transport is not implemented; DCR is deliberately disabled.
+- Better Auth D1 schema is not generated or applied yet.
+- No D1 database or Neon project is provisioned.
+- Organization-to-company mappings are not populated.
+- No end-to-end OAuth client authorization test has been run.
 
-Do not send secret values in chat. Configure them with Wrangler/Cloudflare secret management.
-
-## Not yet complete
-
-This document records the selected design, not a claim that authentication is live. The Worker does not yet serve Better Auth routes, the D1 database has not been created, the auth schema has not been migrated, CIMD's secure Worker transport is not implemented, and no OAuth client has completed an end-to-end authorization test.
+This is an implementation foundation, not a production-ready authentication deployment.
