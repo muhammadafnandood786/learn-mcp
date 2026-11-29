@@ -18,7 +18,7 @@ export async function getPrincipal(env: MembershipEnv, organizationId: string, e
 
 function toolError(error: unknown) {
   const message = error instanceof Error ? error.message : "Unknown error";
-  const safe = /^(UNAUTHENTICATED|FORBIDDEN|TENANT_NOT_PROVISIONED|AUTH_DB_NOT_CONFIGURED|DATABASE_NOT_CONFIGURED)/.test(message)
+  const safe = /^(UNAUTHENTICATED|FORBIDDEN|TENANT_NOT_PROVISIONED|AUTH_DB_NOT_CONFIGURED|DATABASE_NOT_CONFIGURED|CONFIRMATION_REQUIRED)/.test(message)
     ? message
     : /23505/.test(message) ? "A record with the same unique identifier already exists."
     : "The operation could not be completed. Check the input values and try again.";
@@ -91,12 +91,14 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
     inputSchema: z.object({
       organization_id: orgInput, product_id: idInput,
       movement_type: z.enum(["receipt", "sale", "adjustment", "return"]),
+      confirm: z.boolean().default(false),
       quantity_delta: z.number().finite().refine((value) => value !== 0, "quantity_delta cannot be zero"),
       reference: z.string().max(160).optional(), notes: z.string().max(1000).optional(),
     }),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  }, async ({ organization_id, product_id, movement_type, quantity_delta, reference, notes }, extra: ToolExtra) => {
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+  }, async ({ organization_id, product_id, movement_type, confirm, quantity_delta, reference, notes }, extra: ToolExtra) => {
     try {
+      if (!confirm) throw new Error("CONFIRMATION_REQUIRED: ask the user to confirm this stock movement before retrying.");
       const principal = await getPrincipal(env, organization_id, extra);
       const result = await withTenantDb(env, principal, (client) => client.query(
         `INSERT INTO stock_movements
