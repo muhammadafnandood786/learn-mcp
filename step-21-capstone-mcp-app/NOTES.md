@@ -72,6 +72,11 @@ flowchart TD
 
 See `AUTH_SETUP.md` and `DATABASE.md`. Cloudflare D1 and KV namespace IDs, Better Auth secret, and Neon runtime connection URL must be configured in the owner's cloud accounts. No secrets belong in this repository.
 
+### Evaluation and release documentation
+
+- The 25-prompt tool/screen/security evaluation set is in `EVALS.md`.
+- Staging/production configuration and manual deploy workflow are documented in `DEPLOYMENT.md`.
+
 ### Evaluation status
 
 - Unit tests: authored; CI execution pending.
