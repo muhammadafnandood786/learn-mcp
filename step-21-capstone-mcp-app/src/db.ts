@@ -9,14 +9,12 @@ export interface Env {
 
 type NeonClient = PoolClient;
 neonConfig.webSocketConstructor = WebSocket;
-let pool: Pool | undefined;
-
 function getPool(env: Env): Pool {
   if (!env.DATABASE_URL) {
     throw new Error("DATABASE_NOT_CONFIGURED: set DATABASE_URL as a Worker secret");
   }
-  if (!pool) pool = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
-  return pool;
+  // Cloudflare Workers cannot safely reuse WebSocket Pool connections across requests.
+  return new Pool({ connectionString: env.DATABASE_URL, max: 2 });
 }
 
 /** Internal routing lookup only. Caller must already have verified D1 membership. */
@@ -25,7 +23,8 @@ export async function resolveCompanyIdForOrganization(
   authOrganizationId: string,
 ): Promise<string> {
   if (!authOrganizationId) throw new Error("FORBIDDEN: organization context is required");
-  const client = await getPool(env).connect();
+  const pool = getPool(env);
+  const client = await pool.connect();
   try {
     const result = await client.query(
       "SELECT company_id::text AS company_id FROM auth_company_map WHERE auth_organization_id = $1 LIMIT 1",
@@ -38,6 +37,7 @@ export async function resolveCompanyIdForOrganization(
     return row.company_id;
   } finally {
     client.release();
+    await pool.end();
   }
 }
 
@@ -51,7 +51,8 @@ export async function resolveTenantPrincipal(
   requestedCompanyId: string,
 ): Promise<TenantPrincipal> {
   if (!verifiedUserId) throw new Error("UNAUTHENTICATED: verified user identity is required");
-  const client = await getPool(env).connect();
+  const pool = getPool(env);
+  const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.company_id', $1, true)", [requestedCompanyId]);
@@ -70,6 +71,7 @@ export async function resolveTenantPrincipal(
     throw error;
   } finally {
     client.release();
+    await pool.end();
   }
 }
 
@@ -79,7 +81,8 @@ export async function withTenantDb<T>(
   work: (client: NeonClient) => Promise<T>,
 ): Promise<T> {
   const principal = assertTenantPrincipal(untrustedPrincipal);
-  const client = await getPool(env).connect();
+  const pool = getPool(env);
+  const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT set_config('app.company_id', $1, true)", [principal.companyId]);
@@ -91,5 +94,6 @@ export async function withTenantDb<T>(
     throw error;
   } finally {
     client.release();
+    await pool.end();
   }
 }
