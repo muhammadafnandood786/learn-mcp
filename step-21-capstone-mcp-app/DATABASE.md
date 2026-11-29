@@ -19,8 +19,9 @@ The Worker must use a dedicated runtime role that is not a superuser, table owne
 CREATE ROLE stockroom_runtime LOGIN PASSWORD 'REPLACE_OUTSIDE_GIT';
 GRANT CONNECT ON DATABASE neondb TO stockroom_runtime;
 GRANT USAGE ON SCHEMA public TO stockroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON companies, company_members, products, suppliers,
-  stock_movements, purchase_orders, purchase_order_items TO stockroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON products, suppliers TO stockroom_runtime;
+GRANT SELECT, INSERT ON stock_movements TO stockroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON purchase_orders, purchase_order_items TO stockroom_runtime;
 GRANT SELECT ON stock_balances, auth_company_map TO stockroom_runtime;
 ```
 
