@@ -20,10 +20,10 @@ function toolError(error: unknown) {
     ? message
     : /23505/.test(message) ? "A record with the same unique identifier already exists."
     : "The operation could not be completed. Check the input values and try again.";
-  return { isError: true, content: [{ type: "text" as const, text: safe }] };
+  return { resultType: "complete" as const, isError: true, content: [{ type: "text" as const, text: safe }] };
 }
 function toolOk(value: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
+  return { resultType: "complete" as const, content: [{ type: "text" as const, text: JSON.stringify(value) }] };
 }
 const orgInput = z.string().min(1).max(128);
 const idInput = z.string().uuid();
