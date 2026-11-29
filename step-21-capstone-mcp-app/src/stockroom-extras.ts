@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { MembershipEnv } from "./membership";
 import { getPrincipal } from "./inventory-tools";
 import type { ToolExtra } from "./inventory-tools";
+import { withTenantDb } from "./db";
 
 export function registerStockroomExtras(server: McpServer, env: MembershipEnv) {
   const catalogTemplate = new ResourceTemplate("stockroom://{organizationId}/catalog", { list: undefined });
@@ -16,7 +17,6 @@ export function registerStockroomExtras(server: McpServer, env: MembershipEnv) {
     },
     async (uri, variables, ctx) => {
       const principal = await getPrincipal(env, String(variables.organizationId), { authInfo: ctx.authInfo } as ToolExtra);
-      const { withTenantDb } = await import("./db");
       const result = await withTenantDb(env, principal, (client) =>
         client.query(
           "SELECT id, sku, name, description, unit, reorder_point::text AS reorder_point FROM products WHERE active = true ORDER BY name",
