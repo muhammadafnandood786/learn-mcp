@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertTenantPrincipal, requireRole } from "../src/tenant";
+import { assertTenantPrincipal, mapBetterAuthRole, requireRole } from "../src/tenant";
+
+test("maps Better Auth organization owner and admin to manager", () => {
+  assert.equal(mapBetterAuthRole("owner"), "manager");
+  assert.equal(mapBetterAuthRole("admin"), "manager");
+});
+
+test("maps Better Auth member to staff", () => {
+  assert.equal(mapBetterAuthRole("member"), "staff");
+});
+
+test("rejects unknown Better Auth roles", () => {
+  assert.throws(() => mapBetterAuthRole("billing"), /FORBIDDEN/);
+});
 
 test("accepts a valid manager principal", () => {
   const principal = { userId: "user-1", companyId: "company-1", role: "manager" as const };
@@ -24,7 +37,7 @@ test("rejects a principal without verified identity or company", () => {
   );
 });
 
-test("rejects unknown roles", () => {
+test("rejects unknown principal roles", () => {
   assert.throws(
     () => assertTenantPrincipal({
       userId: "user-1",
