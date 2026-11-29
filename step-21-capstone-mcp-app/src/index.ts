@@ -23,6 +23,10 @@ function createServer(env: Env) {
   const movementStateCodec = createRequestStateCodec<{ purpose: string; operationId: string; argsHash: string }>({
     key: stateKey,
     ttlSeconds: 300,
+    bind: (ctx) => {
+      const authInfo = ctx.http?.authInfo as (AuthInfo & { extra?: { subject?: string } }) | undefined;
+      return [ctx.mcpReq.method, authInfo?.clientId ?? "", authInfo?.extra?.subject ?? ""].join("|");
+    },
   });
   const server = new McpServer(
     { name: "stockroom-inventory", version: "0.4.0" },
