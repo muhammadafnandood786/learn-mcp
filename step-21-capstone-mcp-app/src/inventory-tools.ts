@@ -1,0 +1,217 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import type { AuthInfo } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
+import { requireRole } from "./tenant";
+import { withTenantDb } from "./db";
+
+type ToolExtra = { authInfo?: AuthInfo };
+
+async function getPrincipal(env: MembershipEnv, organizationId: string, extra: ToolExtra) {
+  const authInfo = extra.authInfo as (AuthInfo & { extra?: { subject?: unknown } }) | undefined;
+  const subject = authInfo?.extra?.subject;
+  if (typeof subject !== "string" || !subject) throw new Error("UNAUTHENTICATED: verified user identity is missing");
+  return resolveAuthenticatedTenant(env, subject, organizationId);
+}
+
+function toolError(error: unknown) {
+  const message = error instanceof Error ? error.message : "Unknown error";
+  const safe = /^(UNAUTHENTICATED|FORBIDDEN|TENANT_NOT_PROVISIONED|AUTH_DB_NOT_CONFIGURED|DATABASE_NOT_CONFIGURED)/.test(message)
+    ? message
+    : /23505/.test(message) ? "A record with the same unique identifier already exists."
+    : "The operation could not be completed. Check the input values and try again.";
+  return { isError: true, content: [{ type: "text" as const, text: safe }] };
+}
+function toolOk(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
+}
+const orgInput = z.string().min(1).max(128);
+const idInput = z.string().uuid();
+
+export function registerInventoryTools(server: McpServer, env: MembershipEnv) {
+  server.registerTool("list_products", {
+    description: "List or search active products in one organization. organization_id is checked against the signed-in user's membership.",
+    inputSchema: z.object({ organization_id: orgInput, search: z.string().max(120).optional(), limit: z.number().int().min(1).max(100).default(50) }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ organization_id, search, limit }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `SELECT id, sku, name, description, unit, reorder_point::text AS reorder_point, active
+         FROM products WHERE active = true
+         AND ($1::text IS NULL OR sku ILIKE '%' || $1 || '%' OR name ILIKE '%' || $1 || '%')
+         ORDER BY name ASC LIMIT $2`, [search ?? null, limit]));
+      return toolOk(result.rows);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("create_product", {
+    description: "Create a product for the selected organization. Manager permission is required.",
+    inputSchema: z.object({
+      organization_id: orgInput, sku: z.string().trim().min(1).max(80),
+      name: z.string().trim().min(1).max(180), description: z.string().max(2000).optional(),
+      unit: z.string().trim().min(1).max(24).default("unit"),
+      reorder_point: z.number().min(0).max(1_000_000).default(0),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ organization_id, sku, name, description, unit, reorder_point }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      requireRole(principal, ["manager"]);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `INSERT INTO products (company_id, sku, name, description, unit, reorder_point)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id, sku, name, unit, reorder_point::text AS reorder_point`,
+        [principal.companyId, sku, name, description ?? null, unit, reorder_point]));
+      return toolOk(result.rows[0]);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("get_stock_balances", {
+    description: "Show current on-hand stock and reorder warnings for the selected organization.",
+    inputSchema: z.object({ organization_id: orgInput, only_reorder: z.boolean().default(false), limit: z.number().int().min(1).max(200).default(100) }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ organization_id, only_reorder, limit }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `SELECT product_id, sku, name, unit, reorder_point::text AS reorder_point,
+                quantity_on_hand::text AS quantity_on_hand, needs_reorder
+         FROM stock_balances WHERE ($1::boolean = false OR needs_reorder = true)
+         ORDER BY needs_reorder DESC, name ASC LIMIT $2`, [only_reorder, limit]));
+      return toolOk(result.rows);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("record_stock_movement", {
+    description: "Record a stock receipt, sale, return or signed adjustment. Use negative quantity_delta for a sale or stock decrease.",
+    inputSchema: z.object({
+      organization_id: orgInput, product_id: idInput,
+      movement_type: z.enum(["receipt", "sale", "adjustment", "return"]),
+      quantity_delta: z.number().finite().refine((value) => value !== 0, "quantity_delta cannot be zero"),
+      reference: z.string().max(160).optional(), notes: z.string().max(1000).optional(),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ organization_id, product_id, movement_type, quantity_delta, reference, notes }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `INSERT INTO stock_movements
+         (company_id, product_id, movement_type, quantity_delta, reference, notes, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id, product_id, movement_type, quantity_delta::text AS quantity_delta, created_at`,
+        [principal.companyId, product_id, movement_type, quantity_delta, reference ?? null, notes ?? null, principal.userId]));
+      return toolOk(result.rows[0]);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("list_suppliers", {
+    description: "List active suppliers in the selected organization.",
+    inputSchema: z.object({ organization_id: orgInput, limit: z.number().int().min(1).max(100).default(50) }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ organization_id, limit }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        "SELECT id, name, email, phone, active FROM suppliers WHERE active = true ORDER BY name LIMIT $1", [limit]));
+      return toolOk(result.rows);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("create_supplier", {
+    description: "Create a supplier for the selected organization. Manager permission is required.",
+    inputSchema: z.object({
+      organization_id: orgInput, name: z.string().trim().min(1).max(180),
+      email: z.string().email().max(254).optional(), phone: z.string().max(40).optional(),
+      notes: z.string().max(1000).optional(),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ organization_id, name, email, phone, notes }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      requireRole(principal, ["manager"]);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `INSERT INTO suppliers (company_id, name, email, phone, notes)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, phone, active`,
+        [principal.companyId, name, email ?? null, phone ?? null, notes ?? null]));
+      return toolOk(result.rows[0]);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("list_purchase_orders", {
+    description: "List purchase orders and their status for the selected organization.",
+    inputSchema: z.object({
+      organization_id: orgInput,
+      status: z.enum(["draft", "submitted", "partially_received", "received", "cancelled"]).optional(),
+      limit: z.number().int().min(1).max(100).default(50),
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ organization_id, status, limit }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `SELECT po.id, po.order_number, po.status, po.created_at, s.name AS supplier_name,
+                COUNT(poi.id)::int AS line_count
+         FROM purchase_orders po JOIN suppliers s
+           ON s.company_id = po.company_id AND s.id = po.supplier_id
+         LEFT JOIN purchase_order_items poi
+           ON poi.company_id = po.company_id AND poi.purchase_order_id = po.id
+         WHERE ($1::text IS NULL OR po.status = $1)
+         GROUP BY po.id, s.name ORDER BY po.created_at DESC LIMIT $2`,
+        [status ?? null, limit]));
+      return toolOk(result.rows);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("create_purchase_order", {
+    description: "Create a draft purchase order with line items. Manager permission is required; sending/submitting orders is a separate action.",
+    inputSchema: z.object({
+      organization_id: orgInput, supplier_id: idInput,
+      order_number: z.string().trim().min(1).max(80).optional(),
+      notes: z.string().max(1000).optional(),
+      items: z.array(z.object({
+        product_id: idInput, quantity_ordered: z.number().positive().max(1_000_000),
+        unit_cost: z.number().min(0).max(1_000_000).default(0),
+      })).min(1).max(100),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ organization_id, supplier_id, order_number, notes, items }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      requireRole(principal, ["manager"]);
+      const number = order_number ?? `PO-${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const created = await withTenantDb(env, principal, async (client) => {
+        const header = await client.query(
+          `INSERT INTO purchase_orders (company_id, supplier_id, order_number, notes, created_by)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id, order_number, status, created_at`,
+          [principal.companyId, supplier_id, number, notes ?? null, principal.userId]);
+        const order = header.rows[0] as { id: string; order_number: string; status: string };
+        for (const item of items) {
+          await client.query(
+            `INSERT INTO purchase_order_items
+             (company_id, purchase_order_id, product_id, quantity_ordered, unit_cost)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [principal.companyId, order.id, item.product_id, item.quantity_ordered, item.unit_cost]);
+        }
+        return { ...order, item_count: items.length };
+      });
+      return toolOk(created);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("get_inventory_summary", {
+    description: "Return inventory KPIs: active products, products at/below reorder point, and open purchase orders.",
+    inputSchema: z.object({ organization_id: orgInput }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ organization_id }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      const result = await withTenantDb(env, principal, (client) => client.query(
+        `SELECT
+          (SELECT COUNT(*)::int FROM products WHERE active = true) AS active_products,
+          (SELECT COUNT(*)::int FROM stock_balances WHERE needs_reorder = true) AS low_stock_products,
+          (SELECT COUNT(*)::int FROM purchase_orders WHERE status IN ('draft', 'submitted', 'partially_received')) AS open_purchase_orders`));
+      return toolOk(result.rows[0]);
+    } catch (error) { return toolError(error); }
+  });
+}
