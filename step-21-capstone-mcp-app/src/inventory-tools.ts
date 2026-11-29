@@ -3,7 +3,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
 import { requireRole } from "./tenant";
-import { withTenantDb } from "./db";
+import { withTenantAuditDb, withTenantDb } from "./db";
 import { getCachedSupplierList, type SupplierCache } from "./supplier-cache";
 
 export type ToolExtra = { http?: { authInfo?: AuthInfo } };
@@ -60,7 +60,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
     try {
       const principal = await getPrincipal(env, organization_id, extra);
       requireRole(principal, ["manager"]);
-      const result = await withTenantDb(env, principal, (client) => client.query(
+      const result = await withTenantAuditDb(env, principal, "product.created", "product", (client) => client.query(
         `INSERT INTO products (company_id, sku, name, description, unit, reorder_point)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id, sku, name, unit, reorder_point::text AS reorder_point`,
@@ -100,7 +100,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
     try {
       if (!confirm) throw new Error("CONFIRMATION_REQUIRED: ask the user to confirm this stock movement before retrying.");
       const principal = await getPrincipal(env, organization_id, extra);
-      const result = await withTenantDb(env, principal, (client) => client.query(
+      const result = await withTenantAuditDb(env, principal, "stock_movement.recorded", "stock_movement", (client) => client.query(
         `INSERT INTO stock_movements
          (company_id, product_id, movement_type, quantity_delta, reference, notes, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -138,7 +138,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
     try {
       const principal = await getPrincipal(env, organization_id, extra);
       requireRole(principal, ["manager"]);
-      const result = await withTenantDb(env, principal, (client) => client.query(
+      const result = await withTenantAuditDb(env, principal, "supplier.created", "supplier", (client) => client.query(
         `INSERT INTO suppliers (company_id, name, email, phone, notes)
          VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, phone, active`,
         [principal.companyId, name, email ?? null, phone ?? null, notes ?? null]));
@@ -189,7 +189,7 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
       const principal = await getPrincipal(env, organization_id, extra);
       requireRole(principal, ["manager"]);
       const number = order_number ?? `PO-${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      const created = await withTenantDb(env, principal, async (client) => {
+      const created = await withTenantAuditDb(env, principal, "purchase_order.draft_created", "purchase_order", async (client) => {
         const header = await client.query(
           `INSERT INTO purchase_orders (company_id, supplier_id, order_number, notes, created_by)
            VALUES ($1, $2, $3, $4, $5) RETURNING id, order_number, status, created_at`,
