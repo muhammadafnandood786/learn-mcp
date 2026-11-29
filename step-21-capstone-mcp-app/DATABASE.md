@@ -7,6 +7,7 @@ Create a Neon PostgreSQL database. Keep its owner/migration connection string pr
 ```bash
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_inventory_core.sql
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0002_auth_organization_mapping.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0003_audit_events.sql
 ```
 
 Do not put either database URL in Git, screenshots, or chat.
@@ -23,9 +24,10 @@ GRANT SELECT, INSERT, UPDATE ON products, suppliers TO stockroom_runtime;
 GRANT SELECT, INSERT ON stock_movements TO stockroom_runtime;
 GRANT SELECT, INSERT, UPDATE ON purchase_orders, purchase_order_items TO stockroom_runtime;
 GRANT SELECT ON stock_balances, auth_company_map TO stockroom_runtime;
+GRANT INSERT ON audit_events TO stockroom_runtime;
 ```
 
-The runtime role must not receive INSERT, UPDATE, DELETE, or TRUNCATE on `auth_company_map`, and must not receive EXECUTE on the provisioning function.
+The runtime role must not receive INSERT, UPDATE, DELETE, or TRUNCATE on `auth_company_map`, and must not receive EXECUTE on the provisioning function. It may INSERT audit events but must not SELECT, UPDATE, DELETE or TRUNCATE them.
 
 Create a separate login role for Better Auth's organization-created hook. It receives no direct table grants; it can execute only the narrow SECURITY DEFINER provisioning function:
 
