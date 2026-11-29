@@ -12,9 +12,6 @@ SELECT set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true
 INSERT INTO companies (id, name)
 VALUES ('00000000-0000-0000-0000-00000000000a', 'Tenant A Test');
 
-INSERT INTO company_members (company_id, user_id, role)
-VALUES ('00000000-0000-0000-0000-00000000000a', 'test-user-a', 'manager');
-
 INSERT INTO products (id, company_id, sku, name)
 VALUES (
   '10000000-0000-0000-0000-00000000000a',
@@ -26,9 +23,6 @@ VALUES (
 SELECT set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
 INSERT INTO companies (id, name)
 VALUES ('00000000-0000-0000-0000-00000000000b', 'Tenant B Test');
-
-INSERT INTO company_members (company_id, user_id, role)
-VALUES ('00000000-0000-0000-0000-00000000000b', 'test-user-b', 'manager');
 
 INSERT INTO products (id, company_id, sku, name)
 VALUES (
