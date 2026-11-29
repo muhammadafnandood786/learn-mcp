@@ -160,9 +160,10 @@ async function consentPage(request: Request, auth: ReturnType<typeof createAuth>
     <p>Authorization will return to: <strong>${htmlEscape(destination)}</strong></p>
     <p>Requested permissions:</p><ul>${list || "<li>Basic MCP access</li>"}</ul>
     <p><small>The app name is supplied by the client and is not a verified identity.</small></p>
+    <input id="oauth-query" type="hidden" value="${htmlEscape(oauthQuery)}">
     <button id="approve">Approve access</button><button class="secondary" id="deny">Deny</button><p id="error" role="alert"></p>`;
   const script = `
-    const oauthQuery=${JSON.stringify(oauthQuery)};
+    const oauthQuery=document.getElementById("oauth-query").value;
     async function decide(accept){
       try{
         const r=await fetch("/api/auth/oauth2/consent",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify({accept,oauth_query:oauthQuery})});
