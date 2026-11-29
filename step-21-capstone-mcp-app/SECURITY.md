@@ -7,6 +7,7 @@
 - Composite foreign keys prevent purchase orders, suppliers, products, and movements from linking records across companies.
 - Runtime access is designed for a non-owner DB role without RLS bypass privileges.
 - `withTenantDb` applies company context with transaction-local `set_config(..., true)`, preventing pooled connections from retaining a previous tenant's context.
+- `resolveTenantPrincipal` checks the verified user identity against the requested company's membership under RLS and loads the role from the database.
 - Company identity must be resolved from verified authentication and server-side membership, not from tool arguments.
 
 ## Deployment requirements
