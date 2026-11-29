@@ -43,6 +43,8 @@ BEGIN
     RAISE EXCEPTION 'company name must be between 2 and 160 characters';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtext(p_auth_organization_id), 0);
+
   SELECT company_id INTO existing_company_id
   FROM auth_company_map
   WHERE auth_organization_id = p_auth_organization_id;
