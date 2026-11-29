@@ -1,16 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
-import type { Env } from "./db";
-
-interface WorkerExecutionContext {
-  waitUntil(promise: Promise<unknown>): void;
-  passThroughOnException(): void;
-}
+import { z } from "zod";
 
 function createServer() {
   const server = new McpServer({
     name: "stockroom-inventory",
-    version: "0.2.0",
+    version: "0.1.0",
   });
 
   server.registerTool(
@@ -20,15 +15,14 @@ function createServer() {
       inputSchema: {},
     },
     async () => ({
-      content: [{
-        type: "text",
-        text: "Stockroom Inventory MCP service is running. Inventory tools require authenticated company context and are not enabled yet.",
-      }],
+      content: [{ type: "text", text: "Stockroom Inventory MCP service is running. Business data tools are not enabled yet." }],
     }),
   );
 
-  // Do not expose business data tools until verified authentication,
-  // server-side company membership resolution, and role checks are wired in.
+  // Business tools will be registered only after authenticated company context,
+  // tenant-scoped repository access, and authorization checks are implemented.
+  // Never accept a company ID from tool arguments as proof of authorization.
+
   return server;
 }
 
@@ -38,17 +32,13 @@ const mcpHandler = createMcpHandler(createServer, {
 });
 
 export default {
-  async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === "/health") {
-      return Response.json({
-        ok: true,
-        service: "stockroom-inventory-mcp",
-        stage: "database-foundation",
-      });
+      return Response.json({ ok: true, service: "stockroom-inventory-mcp", stage: "foundation" });
     }
 
-    return mcpHandler(request, env as never, ctx as never);
+    return mcpHandler(request, env as never, ctx);
   },
-};
+} satisfies ExportedHandler;
