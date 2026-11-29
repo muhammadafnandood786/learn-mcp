@@ -1,23 +1,31 @@
 # Implementation status
 
-## Foundation milestone
+## Repository work completed
 
-- Cloudflare Worker entrypoint created.
-- MCP endpoint is mounted at `/mcp` using the stateless Cloudflare Agents handler.
-- Non-sensitive health endpoint is available at `/health`.
-- Dependency and TypeScript configuration added.
-- Secret template contains names only; no real credentials are committed.
+- Cloudflare Worker + stateless MCP SDK v2 foundation.
+- `/mcp` endpoint handler and `/health` endpoint.
+- PostgreSQL migration for companies, memberships, products, suppliers, stock movements, purchase orders, and order items.
+- Tenant-scoped RLS policies and same-company composite foreign keys.
+- Tenant principal and role guard types.
+- Neon serverless connection pool and transaction-scoped tenant DB helper.
+- Security baseline, database setup guide, and client acceptance-test plan.
 
-## Not implemented yet
+## Not yet implemented or verified
 
-Authentication, organization membership, company-scoped database access, inventory entities, business tools, MCP Apps UI resources, and tenant-isolation tests are not implemented in this foundation commit. Do not connect this scaffold to real business data until those controls exist.
+- Authentication/OAuth and verified company membership resolution.
+- MCP inventory business tools and write confirmations.
+- MCP Apps UI resources/screens.
+- Automated unit, integration, and cross-tenant tests.
+- Migration execution against a provisioned Neon database.
+- Cloudflare deployment and live endpoint verification.
+- Costed pricing, screenshots, and demo recording.
+- Local dependency installation and TypeScript typecheck.
 
-## Local setup
+## Required next steps
 
-1. Install Node.js 22 or a compatible current LTS release.
-2. Run `npm install` in this directory.
-3. Copy `.dev.vars.example` to `.dev.vars` only when local secrets are actually provisioned.
-4. Run `npm run typecheck` and `npm run dev`.
-5. Verify `/health` and connect an MCP Inspector to `/mcp`.
-
-This foundation has not yet been installed, typechecked, or deployed in a local runtime. Validate package compatibility before treating it as build-verified.
+1. Provision Neon and Cloudflare accounts and store secrets outside Git.
+2. Apply the migration with a dedicated migration credential.
+3. Create a non-owner runtime role without RLS bypass.
+4. Implement authentication and membership resolution before exposing data tools.
+5. Add tests proving tenant isolation and role restrictions.
+6. Run typecheck, integration tests, deploy to staging, and verify the live MCP endpoint.
