@@ -12,7 +12,7 @@
 - Every inventory tool, resource and prompt calls the D1 membership resolver using the verified OAuth subject.
 - Organization ID is a selection hint only. D1 membership must be confirmed before the Neon company mapping is resolved.
 - Better Auth roles map owner/admin to manager and member to staff; unknown roles are denied.
-- Runtime access to `auth_company_map` is read-only.
+- Runtime access to `auth_company_map` is read-only. Business writes append an `audit_events` row in the same Neon transaction; the runtime role can INSERT audit rows only and cannot read/update/delete the audit trail.
 - Supplier cache keys include the resolved company UUID and are accessed only after membership verification; TTL is 60 seconds.
 
 ## Known security gates
