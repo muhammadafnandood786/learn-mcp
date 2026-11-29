@@ -13,6 +13,7 @@
 - Starter prompts authored: weekly stock check and manager reorder plan.
 - Four MCP Apps views authored and linked to tools: stock table, reorder form, purchase-order card and KPI dashboard; text-only tool fallbacks remain available.
 - Supplier list uses a company-keyed Cloudflare KV cache with a 60-second TTL and database fallback.
+- Product, supplier, stock-movement and draft purchase-order writes append tenant-scoped audit events atomically.
 - Unit tests for identity/role mapping and role guards; GitHub Actions workflow runs typecheck and unit tests.
 - Setup, security, client brief, architecture and evaluation notes documented.
 
