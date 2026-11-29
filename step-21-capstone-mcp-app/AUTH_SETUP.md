@@ -34,6 +34,7 @@ Set secrets through Wrangler (not GitHub files):
 ```bash
 npx wrangler secret put BETTER_AUTH_SECRET
 npx wrangler secret put DATABASE_URL
+npx wrangler secret put ONBOARDING_DATABASE_URL
 ```
 
 Generate a strong random Better Auth secret locally. `DATABASE_URL` must use the dedicated Neon runtime role, not the migration owner.
