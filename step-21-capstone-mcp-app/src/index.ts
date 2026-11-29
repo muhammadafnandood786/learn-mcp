@@ -5,6 +5,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createAuth, type AuthEnv } from "./auth";
 import { registerInventoryTools } from "./inventory-tools";
+import { registerStockroomExtras } from "./stockroom-extras";
 
 export interface Env extends AuthEnv {
   DATABASE_URL?: string;
@@ -32,6 +33,7 @@ function createServer(env: Env) {
     }),
   );
   registerInventoryTools(server, env);
+  registerStockroomExtras(server, env);
   return server;
 }
 
