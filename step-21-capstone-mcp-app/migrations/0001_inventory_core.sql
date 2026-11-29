@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   product_id uuid NOT NULL,
   movement_type text NOT NULL CHECK (movement_type IN ('receipt', 'sale', 'adjustment', 'return')),
   quantity_delta numeric(14, 3) NOT NULL CHECK (quantity_delta <> 0),
+  CHECK (
+    (movement_type IN ('receipt', 'return') AND quantity_delta > 0)
+    OR (movement_type = 'sale' AND quantity_delta < 0)
+    OR movement_type = 'adjustment'
+  ),
   reference text,
   notes text,
   created_by text NOT NULL,
