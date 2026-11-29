@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "learn-mcp-step-21",
+  "name": "stockroom-inventory",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
@@ -9,56 +9,14 @@
   ],
   "observability": { "enabled": true },
   "kv_namespaces": [
-    { "binding": "SUPPLIER_CACHE", "id": "REPLACE_WITH_LOCAL_OR_PRODUCTION_KV_ID" }
+    { "binding": "SUPPLIER_CACHE", "id": "3db4bc99c7224a36969a294f6ef2a688" }
   ],
   "d1_databases": [
     {
       "binding": "AUTH_DB",
-      "database_name": "stockroom-auth",
-      "database_id": "REPLACE_WITH_LOCAL_OR_PRODUCTION_D1_ID",
+      "database_name": "stockroom-auth-staging",
+      "database_id": "bc9ee827-20d7-4942-89d3-ebb84f0cefb4",
       "migrations_dir": "d1/migrations"
     }
-  ],
-  "vars": {
-    "BASE_URL": "https://REPLACE_WITH_WORKER_HOST",
-    "MCP_RESOURCE": "https://REPLACE_WITH_WORKER_HOST/mcp"
-  },
-  "env": {
-    "staging": {
-      "name": "learn-mcp-step-21-staging",
-      "kv_namespaces": [
-        { "binding": "SUPPLIER_CACHE", "id": "REPLACE_WITH_STAGING_KV_ID" }
-      ],
-      "d1_databases": [
-        {
-          "binding": "AUTH_DB",
-          "database_name": "stockroom-auth-staging",
-          "database_id": "REPLACE_WITH_STAGING_D1_ID",
-          "migrations_dir": "d1/migrations"
-        }
-      ],
-      "vars": {
-        "BASE_URL": "https://REPLACE_WITH_STAGING_WORKER_HOST",
-        "MCP_RESOURCE": "https://REPLACE_WITH_STAGING_WORKER_HOST/mcp"
-      }
-    },
-    "production": {
-      "name": "learn-mcp-step-21",
-      "kv_namespaces": [
-        { "binding": "SUPPLIER_CACHE", "id": "REPLACE_WITH_PRODUCTION_KV_ID" }
-      ],
-      "d1_databases": [
-        {
-          "binding": "AUTH_DB",
-          "database_name": "stockroom-auth-production",
-          "database_id": "REPLACE_WITH_PRODUCTION_D1_ID",
-          "migrations_dir": "d1/migrations"
-        }
-      ],
-      "vars": {
-        "BASE_URL": "https://REPLACE_WITH_PRODUCTION_WORKER_HOST",
-        "MCP_RESOURCE": "https://REPLACE_WITH_PRODUCTION_WORKER_HOST/mcp"
-      }
-    }
-  }
+  ]
 }
