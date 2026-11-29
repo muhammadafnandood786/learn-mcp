@@ -2,6 +2,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { createAuth, type AuthEnv } from "./auth";
 import { registerInventoryTools } from "./inventory-tools";
 
@@ -20,9 +21,10 @@ function createServer(env: Env) {
     "health_check",
     {
       description: "Check whether the authenticated Stockroom Inventory MCP service is responding.",
-      inputSchema: {},
+      inputSchema: z.object({}),
     },
     async () => ({
+      resultType: "complete",
       content: [{
         type: "text",
         text: "Stockroom Inventory MCP service is running. Business tools are pending tenant provisioning.",
@@ -145,7 +147,7 @@ async function consentPage(request: Request, auth: ReturnType<typeof createAuth>
       query: { client_id: clientId },
       headers: request.headers,
     });
-    clientName = String(client.client_name ?? client.clientId ?? clientId);
+    clientName = String(client.client_name ?? client.client_id ?? clientId);
   } catch {
     return new Response("The requesting application is unknown or disabled.", { status: 401 });
   }
