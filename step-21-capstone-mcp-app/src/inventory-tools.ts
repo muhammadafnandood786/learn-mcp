@@ -172,7 +172,6 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
 
   server.registerTool("create_purchase_order", {
     description: "Create a draft purchase order with line items. Manager permission is required; sending/submitting orders is a separate action.",
-    _meta: { ui: { resourceUri: "ui://stockroom/reorder-form.html" } },
     inputSchema: z.object({
       organization_id: orgInput, supplier_id: idInput,
       order_number: z.string().trim().min(1).max(80).optional(),
@@ -204,6 +203,23 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
         return { ...order, item_count: items.length };
       });
       return toolOk(created);
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool("open_reorder_form", {
+    description: "Open an interactive draft purchase-order form for a selected organization. Does not create or send an order; manager membership is required.",
+    _meta: { ui: { resourceUri: "ui://stockroom/reorder-form.html" } },
+    inputSchema: z.object({
+      organization_id: orgInput,
+      supplier_id: idInput.optional(),
+      product_id: idInput.optional(),
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ organization_id, supplier_id, product_id }, extra: ToolExtra) => {
+    try {
+      const principal = await getPrincipal(env, organization_id, extra);
+      requireRole(principal, ["manager"]);
+      return toolOk({ organization_id, supplier_id: supplier_id ?? "", product_id: product_id ?? "" });
     } catch (error) { return toolError(error); }
   });
 
