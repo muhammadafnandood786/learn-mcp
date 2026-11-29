@@ -36,6 +36,7 @@ export function createAuth(env: AuthEnv, requestUrl: string) {
       mcp({
         loginPage: "/sign-in",
         consentPage: "/consent",
+        signup: { page: "/sign-up" },
         resource,
         scopes: ["openid", "profile", "mcp:tools"],
         refreshTokenReuseInterval: 0,
