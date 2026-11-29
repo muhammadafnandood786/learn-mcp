@@ -21,3 +21,53 @@ BEGIN
   END IF;
 END
 $$;
+
+-- Trusted onboarding function. It inserts the company under the same RLS policy
+-- used by normal tenant queries, then creates the organization routing row.
+CREATE OR REPLACE FUNCTION provision_stockroom_company(
+  p_auth_organization_id text,
+  p_company_name text
+) RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  existing_company_id uuid;
+  new_company_id uuid := gen_random_uuid();
+BEGIN
+  IF p_auth_organization_id IS NULL OR length(trim(p_auth_organization_id)) = 0 THEN
+    RAISE EXCEPTION 'organization id is required';
+  END IF;
+  IF p_company_name IS NULL OR length(trim(p_company_name)) NOT BETWEEN 2 AND 160 THEN
+    RAISE EXCEPTION 'company name must be between 2 and 160 characters';
+  END IF;
+
+  SELECT company_id INTO existing_company_id
+  FROM auth_company_map
+  WHERE auth_organization_id = p_auth_organization_id;
+
+  IF existing_company_id IS NOT NULL THEN
+    RETURN existing_company_id;
+  END IF;
+
+  PERFORM set_config('app.company_id', new_company_id::text, true);
+  INSERT INTO companies (id, name)
+  VALUES (new_company_id, trim(p_company_name));
+
+  INSERT INTO auth_company_map (auth_organization_id, company_id)
+  VALUES (p_auth_organization_id, new_company_id);
+
+  RETURN new_company_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION provision_stockroom_company(text, text) FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stockroom_onboarding') THEN
+    GRANT EXECUTE ON FUNCTION provision_stockroom_company(text, text) TO stockroom_onboarding;
+  END IF;
+END
+$$;
