@@ -1,9 +1,11 @@
 import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
+import { provisionCompanyForOrganization } from "./db";
 
 export interface AuthEnv {
   AUTH_DB?: unknown;
+  ONBOARDING_DATABASE_URL?: string;
   BETTER_AUTH_SECRET?: string;
   BASE_URL?: string;
   MCP_RESOURCE?: string;
@@ -31,7 +33,13 @@ export function createAuth(env: AuthEnv, requestUrl: string) {
     disabledPaths: ["/token"],
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     plugins: [
-      organization(),
+      organization({
+        organizationHooks: {
+          afterCreateOrganization: async ({ organization }) => {
+            await provisionCompanyForOrganization(env, organization.id, organization.name);
+          },
+        },
+      }),
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/sign-in",
