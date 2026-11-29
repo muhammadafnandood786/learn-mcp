@@ -23,8 +23,8 @@
 - Worker-safe CIMD client-metadata transport. DCR remains disabled; current CIMD-only client authorization is not ready.
 - Better Auth D1 schema generation/application and D1 resource provisioning.
 - Neon migrations, runtime/onboarding roles and organization provisioning have not been executed against a live database; the trusted hook and SQL function are authored.
-- MCP Apps screens are authored and bundled; GitHub Actions TypeScript/build checks and unit tests passed at commit `f15e350`, but host rendering has not been verified.
-- Re-run CI on the latest branch head after the final SQL and documentation changes.
+- MCP Apps screens are authored and bundled; GitHub Actions TypeScript/build checks and unit tests passed at commit `c2a8a29`, but host rendering has not been verified.
+- Re-run CI on the latest documentation-only branch head.
 - Two-tenant RLS SQL integration test is authored but not run against Neon.
 - OAuth end-to-end tests in Claude/ChatGPT, Cloudflare deployment and live endpoint verification.
 - Client discovery interview, validated pricing, screenshots and demo video.
