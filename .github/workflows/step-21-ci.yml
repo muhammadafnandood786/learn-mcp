@@ -31,6 +31,16 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Generate Better Auth D1 schema
+        run: npm run auth:generate
+      - name: Verify generated D1 schema
+        run: test -s d1/migrations/0001_auth_schema.sql
+      - name: Upload generated D1 schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockroom-d1-auth-schema
+          path: step-21-capstone-mcp-app/d1/migrations/0001_auth_schema.sql
+          if-no-files-found: error
       - name: TypeScript check
         run: npm run typecheck
       - name: Unit tests
