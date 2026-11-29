@@ -9,6 +9,8 @@ test("maps Better Auth organization owner and admin to manager", () => {
 
 test("maps Better Auth member to staff", () => {
   assert.equal(mapBetterAuthRole("member"), "staff");
+  assert.equal(mapBetterAuthRole("member,custom-auditor"), "staff");
+  assert.equal(mapBetterAuthRole("member,admin"), "manager");
 });
 
 test("rejects unknown Better Auth roles", () => {
