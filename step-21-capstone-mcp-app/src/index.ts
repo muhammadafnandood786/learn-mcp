@@ -7,6 +7,7 @@ import { createAuth } from "./auth";
 import type { InventoryEnv } from "./inventory-tools";
 import { registerInventoryTools } from "./inventory-tools";
 import { registerStockroomExtras } from "./stockroom-extras";
+import { registerStockroomUi } from "./stockroom-ui";
 
 export interface Env extends InventoryEnv {}
 
@@ -33,6 +34,7 @@ function createServer(env: Env) {
   );
   registerInventoryTools(server, env);
   registerStockroomExtras(server, env);
+  registerStockroomUi(server);
   return server;
 }
 
