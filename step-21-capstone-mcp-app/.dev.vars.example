@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local development.
+# Never commit real values or paste secrets into chat.
+# DATABASE_URL=
+# BETTER_AUTH_SECRET=
+# AUTH_ISSUER=
