@@ -65,12 +65,12 @@ flowchart TD
 - Better Auth roles map `owner/admin → manager`, `member → staff`; unknown roles are denied.
 - Neon `auth_company_map` is a read-only routing table for the runtime role.
 - Every business query runs inside `withTenantDb` and PostgreSQL RLS.
-- Manager-only write actions include product creation, supplier creation and purchase-order draft creation. Staff may record stock movements.
+- Manager-only write actions include product creation, supplier creation and purchase-order draft creation. Staff may record stock movements only after explicit `confirm: true`.
 - Purchase orders are created as drafts only; submitting/sending is deliberately not implemented.
 
 ### Setup
 
-See `AUTH_SETUP.md` and `DATABASE.md`. Cloudflare D1 and KV namespace IDs, Better Auth secret, and Neon runtime connection URL must be configured in the owner's cloud accounts. No secrets belong in this repository.
+See `AUTH_SETUP.md`, `DATABASE.md` and `DEPLOYMENT.md`. Cloudflare D1 and KV namespace IDs, Better Auth secret, Neon runtime URL and restricted onboarding URL must be configured in the owner's cloud accounts. No secrets belong in this repository.
 
 ### Evaluation and release documentation
 
@@ -79,8 +79,8 @@ See `AUTH_SETUP.md` and `DATABASE.md`. Cloudflare D1 and KV namespace IDs, Bette
 
 ### Evaluation status
 
-- Unit tests: authored; CI execution pending.
-- TypeScript typecheck: CI currently being used to identify and fix compile issues.
+- Unit tests: passed in GitHub Actions at commit `f15e350`; a final run after the latest SQL/docs commits is pending.
+- TypeScript typecheck and MCP App bundling: passed in GitHub Actions at commit `f15e350`; host rendering remains unverified.
 - Neon migrations: authored; not yet applied.
 - Two-tenant RLS integration test: authored; not yet executed.
 - OAuth flow: code foundation exists; CIMD Worker transport and end-to-end client authorization are not yet complete.
@@ -104,7 +104,7 @@ Not priced yet. First measure Neon, Cloudflare Workers, D1 and KV usage on a sma
 
 - Provision D1, KV and Neon resources; apply generated D1 schema and Neon migrations.
 - Implement and review Worker-safe CIMD transport; DCR stays disabled.
-- Add trusted organization onboarding and populate `auth_company_map`.
-- Fix all CI failures and run tests.
+- Configure the restricted onboarding role and verify the Better Auth organization-created hook populates `auth_company_map`.
+- Re-run CI on the latest branch head and execute the Neon SQL integration tests.
 - Verify token audience, sign-in, consent and MCP client compatibility.
 - Run two-tenant RLS tests and deploy staging before any customer data.
