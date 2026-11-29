@@ -7,6 +7,7 @@
 - `requireMcpAuth` protects the MCP route; sign-in/sign-up pages and a signed-query-verified consent page are authored.
 - Neon schema and RLS migrations for companies, products, suppliers, stock movements, purchase orders, order items, and organization routing.
 - D1 membership resolver maps Better Auth owner/admin/member to Stockroom manager/staff, then resolves a Neon company mapping.
+- Better Auth `afterCreateOrganization` hook calls a restricted Neon provisioning function; the function is idempotent and serializes concurrent requests.
 - Authenticated MCP tools authored: list/create products, get stock balances, record stock movement, list/create suppliers, list/create draft purchase orders, open reorder form, and inventory KPI summary.
 - Tenant-scoped MCP resources authored: product catalog and supplier terms.
 - Starter prompts authored: weekly stock check and manager reorder plan.
@@ -19,18 +20,18 @@
 
 - Worker-safe CIMD client-metadata transport. DCR remains disabled; current CIMD-only client authorization is not ready.
 - Better Auth D1 schema generation/application and D1 resource provisioning.
-- Neon migrations, runtime role, organization onboarding and company mapping seed flow have not been executed.
-- MCP Apps screens are authored and bundled during typecheck/deploy; CI validation and host rendering still need verification.
-- TypeScript and unit-test CI are being iterated; latest run status must be checked before claiming a pass.
+- Neon migrations, runtime/onboarding roles and organization provisioning have not been executed against a live database; the trusted hook and SQL function are authored.
+- MCP Apps screens are authored and bundled; GitHub Actions TypeScript/build checks and unit tests passed at commit `f15e350`, but host rendering has not been verified.
+- Re-run CI on the latest branch head after the final SQL and documentation changes.
 - Two-tenant RLS SQL integration test is authored but not run against Neon.
 - OAuth end-to-end tests in Claude/ChatGPT, Cloudflare deployment and live endpoint verification.
 - Client discovery interview, validated pricing, screenshots and demo video.
 
 ## Required next steps
 
-1. Finish CI typecheck and unit test fixes.
+1. Re-run CI on the latest branch head.
 2. Create D1/KV/Neon resources and apply generated D1 schema plus Neon migrations.
-3. Implement secure CIMD transport and trusted organization onboarding/mapping.
-4. Test OAuth, tenant isolation and all role restrictions with two test organizations.
-5. Build the four MCP Apps screens and run tool/screen evaluation.
+3. Implement secure CIMD transport; DCR remains disabled.
+4. Verify the restricted organization-provisioning hook and tenant isolation with two test organizations.
+5. Validate the four MCP Apps screens and run the 25-prompt tool/screen evaluation.
 6. Deploy staging, validate in Claude and ChatGPT, then prepare production handover.
