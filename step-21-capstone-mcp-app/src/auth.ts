@@ -29,6 +29,7 @@ export function createAuth(env: AuthEnv, requestUrl: string) {
   return betterAuth({
     database: env.AUTH_DB as never,
     baseURL,
+    trustedOrigins: [baseURL],
     secret: env.BETTER_AUTH_SECRET,
     disabledPaths: ["/token"],
     emailAndPassword: { enabled: true, requireEmailVerification: false },
