@@ -65,6 +65,7 @@ flowchart TD
 - Better Auth roles map `owner/admin → manager`, `member → staff`; unknown roles are denied.
 - Neon `auth_company_map` is a read-only routing table for the runtime role.
 - Every business query runs inside `withTenantDb` and PostgreSQL RLS.
+- Product, supplier, stock movement and draft purchase-order writes append audit events in the same transaction.
 - Manager-only write actions include product creation, supplier creation and purchase-order draft creation. Staff may record stock movements only after explicit `confirm: true`.
 - Purchase orders are created as drafts only; submitting/sending is deliberately not implemented.
 
