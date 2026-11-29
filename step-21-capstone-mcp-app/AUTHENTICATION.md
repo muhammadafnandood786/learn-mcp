@@ -36,7 +36,7 @@ Dynamic Client Registration remains disabled. Do not enable unauthenticated DCR 
 
 ## Known blockers
 
-- Better Auth D1 schema is not generated or applied; D1 and Neon cloud resources are not provisioned.
+- Better Auth D1 schema is generated and committed as `d1/migrations/0001_auth_schema.sql`, but it has not been applied; D1 and Neon cloud resources are not provisioned.
 - Worker-safe CIMD client registration transport is missing.
 - Email verification is disabled; production account creation needs an email delivery provider and verified-email policy.
 - OAuth flow, sign-in/consent pages and the organization provisioning hook have not passed end-to-end tests against real D1/Neon resources.
