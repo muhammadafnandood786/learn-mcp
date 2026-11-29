@@ -6,19 +6,21 @@
 - The Worker serves Better Auth endpoints under `/api/auth/*` and discovery endpoints under `/.well-known/*`.
 - `/mcp` accepts only HTTP POST and is wrapped by `requireMcpAuth`.
 - Access tokens are checked for signature, issuer, expiry, audience and the required `mcp:tools` scope.
-- Verified OAuth subject is projected into MCP `AuthInfo.extra.subject`.
-- Email sign-in and sign-up pages forward the signed OAuth query. The consent page verifies the signed query server-side, retrieves the client record and displays the requested scopes and redirect destination.
-- `src/membership.ts` checks the verified subject against the Better Auth D1 `member` table and maps approved roles.
-- Neon `auth_company_map` stores a read-only mapping from Better Auth organization ID to Neon company UUID.
+- Verified OAuth subject is projected into MCP SDK v2 `http.authInfo.extra.subject`.
+- Email sign-in, sign-up, organization onboarding and OAuth consent pages are authored. The consent page verifies the signed query and retrieves the client record server-side.
+- `afterCreateOrganization` invokes a restricted Neon provisioning function to create the tenant company and `auth_company_map` row.
+- `src/membership.ts` checks the verified subject against the Better Auth D1 `member` table, maps approved roles, then resolves the Neon company UUID.
+- All business tools, resources and prompts use that membership resolver before tenant-scoped database access.
 
 ## Required setup
 
 1. Create a Cloudflare D1 database named `stockroom-auth` and replace the placeholder ID in `wrangler.jsonc`.
 2. Generate the Better Auth schema from `src/auth.schema.ts` using the Better Auth CLI, save it under `d1/migrations`, and apply it to D1.
-3. Set `BETTER_AUTH_SECRET` and `DATABASE_URL` as Worker secrets.
-4. Set `BASE_URL` and `MCP_RESOURCE` to the actual HTTPS Worker URL and its exact `/mcp` URL.
-5. Apply the Neon migrations and create a non-owner runtime role with no RLS bypass.
-6. Provision a Neon company and corresponding `auth_company_map` row for each Better Auth organization.
+3. Create the restricted Neon onboarding role described in `DATABASE.md`; it must have only EXECUTE on `provision_stockroom_company(text,text)`.
+4. Set `BETTER_AUTH_SECRET`, `DATABASE_URL` and `ONBOARDING_DATABASE_URL` as Worker secrets.
+5. Set `BASE_URL` and `MCP_RESOURCE` to the actual HTTPS Worker origin and exact `/mcp` resource URL.
+6. Apply both Neon migrations and create the separate non-owner runtime role with no RLS bypass.
+7. Create organizations through `/onboarding`; the Better Auth hook provisions the matching Neon company automatically.
 
 ## Role mapping
 
@@ -32,10 +34,11 @@ Dynamic Client Registration remains disabled. Until a Worker-safe CIMD transport
 
 ## Known blockers
 
-- Better Auth D1 schema is not generated or applied yet.
-- No D1 database or Neon project is provisioned.
-- Organization-to-company mappings are not populated.
-- OAuth flow, sign-in/consent screens and token verification have not passed an end-to-end client test.
-- Inventory tools remain disabled until every tool is wired through the D1 membership resolver and Neon RLS transaction helper.
+- Better Auth D1 schema is not generated or applied; D1 and Neon cloud resources are not provisioned.
+- Worker-safe CIMD client registration transport is missing.
+- OAuth flow, sign-in/consent pages and the organization provisioning hook have not passed end-to-end tests against real D1/Neon resources.
+- Neon migrations and runtime/onboarding role grants have not been executed.
+- Inventory tools are registered behind OAuth, but tenant data calls cannot succeed until D1 schema, Neon schema and organization mapping are provisioned.
+- Claude/ChatGPT connection tests and MCP Apps rendering have not been performed.
 
 This is an implementation foundation, not a production-ready authentication deployment.
