@@ -28,6 +28,14 @@ flowchart TD
 - `list_purchase_orders` and `create_purchase_order` (creates drafts only)
 - `get_inventory_summary`
 
+### Core screens (MCP Apps)
+
+- Stock table attached to `get_stock_balances`.
+- Reorder form opens through `open_reorder_form`; submitting it creates a draft only after manager authorization.
+- Purchase-order card attached to `list_purchase_orders`.
+- KPI dashboard attached to `get_inventory_summary`.
+- Each view has a plain-text MCP tool fallback for clients that do not render MCP Apps.
+
 ### Core resources and prompts
 
 - Resources: `stockroom://{organizationId}/catalog` and `stockroom://{organizationId}/supplier-terms`.
