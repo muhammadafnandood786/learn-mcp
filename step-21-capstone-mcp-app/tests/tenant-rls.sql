@@ -42,7 +42,7 @@ VALUES (
 SET LOCAL ROLE stockroom_runtime;
 SELECT set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
 
-DO $$
+DO $rls_test$
 DECLARE
   visible_b_products integer;
 BEGIN
@@ -79,6 +79,6 @@ BEGIN
     WHEN insufficient_privilege THEN
       NULL; -- Expected RLS rejection (SQLSTATE 42501).
   END;
-END $;
+END $rls_test$;
 
 ROLLBACK;
