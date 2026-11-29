@@ -8,7 +8,8 @@
     "deploy": "npm run build:ui && wrangler deploy",
     "typecheck": "npm run build:ui && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "build:ui": "esbuild src/ui/app.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/app.txt && esbuild src/ui/auth-flow.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/auth-flow.txt"
+    "build:ui": "esbuild src/ui/app.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/app.txt && esbuild src/ui/auth-flow.ts --bundle --format=esm --target=es2022 --outfile=src/ui/dist/auth-flow.txt",
+    "auth:generate": "npx auth@latest generate --config ./src/auth.schema.ts --output ./d1/migrations/0001_auth_schema.sql --yes"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.29",
