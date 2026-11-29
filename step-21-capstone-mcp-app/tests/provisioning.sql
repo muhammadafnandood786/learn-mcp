@@ -1,5 +1,5 @@
 -- Test trusted Better Auth organization provisioning and idempotency.
--- Run as the migration/owner role in a disposable database after migrations 0001 and 0002.
+-- Run as the migration/owner role in a disposable database after migrations 0001, 0002 and 0003.
 -- All fixtures are rolled back.
 BEGIN;
 
