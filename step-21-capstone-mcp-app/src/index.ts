@@ -1,4 +1,5 @@
 import { requireMcpAuth } from "@better-auth/mcp";
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createAuth, type AuthEnv } from "./auth";
@@ -23,7 +24,7 @@ function createServer() {
     async () => ({
       content: [{
         type: "text",
-        text: "Stockroom Inventory MCP service is running. Business tools are pending tenant membership mapping.",
+        text: "Stockroom Inventory MCP service is running. Business tools are pending tenant provisioning.",
       }],
     }),
   );
@@ -45,11 +46,135 @@ function toAuthInfo(request: Request, claims: Record<string, unknown>): AuthInfo
     ? scopeClaim.filter((scope): scope is string => typeof scope === "string")
     : typeof scopeClaim === "string" ? scopeClaim.split(/\s+/).filter(Boolean) : [];
   const expiresAt = typeof claims.exp === "number" ? claims.exp : undefined;
-
   if (!token || !subject || !clientId || !expiresAt) {
     throw new Error("INVALID_AUTH_CONTEXT: required verified access-token claims are missing");
   }
   return { token, clientId, scopes, expiresAt, extra: { subject } } as AuthInfo;
+}
+
+function htmlEscape(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
+}
+
+function page(title: string, body: string, script: string): Response {
+  return new Response(
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title>
+    <style>
+      *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b1220;color:#e5edf7;font:16px system-ui;display:grid;place-items:center;padding:24px}
+      main{width:min(100%,440px);background:#121d30;border:1px solid #26364f;border-radius:18px;padding:28px}
+      h1{font-size:24px;margin:0 0 8px}p{color:#b4c3d8;line-height:1.5}label{display:block;margin:14px 0 6px;color:#dce7f5}
+      input{width:100%;padding:12px;border-radius:9px;border:1px solid #40516b;background:#0b1220;color:white}
+      button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:9px;background:#38bdf8;color:#082032;font-weight:700;cursor:pointer}
+      button.secondary{background:#26364f;color:#e5edf7}small{color:#9fb0c6}#error{color:#fca5a5;white-space:pre-wrap}
+      ul{padding-left:22px;color:#d3deed}a{color:#7dd3fc}
+    </style><main>${body}</main><script>${script}</script></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } },
+  );
+}
+
+const signedQueryScript = `
+function oauthQuery(){
+ const p=new URLSearchParams(location.search);
+ const keys=new Set(["sig","ba_param",...p.getAll("ba_param")]);
+ return new URLSearchParams([...p].filter(([k])=>keys.has(k))).toString();
+}
+async function post(path,body){
+ const response=await fetch(path,{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok) throw new Error(data.message||data.error||"Request failed ("+response.status+")");
+ if(data.url) location.assign(data.url);
+ else if(data.data&&data.data.url) location.assign(data.data.url);
+ else if(response.redirected) location.assign(response.url);
+ else document.getElementById("error").textContent="Request completed. If the page does not continue, restart the connection from your MCP client.";
+}
+`;
+
+function signInPage(): Response {
+  const body = `
+    <h1>Sign in to Stockroom</h1><p>Sign in to continue connecting your inventory workspace.</p>
+    <form id="login"><label>Email</label><input name="email" type="email" autocomplete="username" required>
+    <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button></form>
+    <p><small>New to Stockroom? <a href="/sign-up">Create an account</a></small></p><p id="error" role="alert"></p>`;
+  const script = signedQueryScript + `
+    document.getElementById("login").addEventListener("submit",async e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);
+      try{await post("/api/auth/sign-in/email",{email:f.get("email"),password:f.get("password"),oauth_query:oauthQuery()});}
+      catch(err){document.getElementById("error").textContent=err.message;}
+    });
+  `;
+  return page("Sign in · Stockroom", body, script);
+}
+
+function signUpPage(): Response {
+  const body = `
+    <h1>Create your Stockroom account</h1><p>Use your work email to create an account. Organization membership is required before inventory data is available.</p>
+    <form id="signup"><label>Name</label><input name="name" autocomplete="name" required>
+    <label>Email</label><input name="email" type="email" autocomplete="email" required>
+    <label>Password</label><input name="password" type="password" minlength="10" autocomplete="new-password" required>
+    <button type="submit">Create account</button></form><p id="error" role="alert"></p>`;
+  const script = signedQueryScript + `
+    document.getElementById("signup").addEventListener("submit",async e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);
+      try{await post("/api/auth/sign-up/email",{name:f.get("name"),email:f.get("email"),password:f.get("password"),oauth_query:oauthQuery()});}
+      catch(err){document.getElementById("error").textContent=err.message;}
+    });
+  `;
+  return page("Create account · Stockroom", body, script);
+}
+
+async function consentPage(request: Request, auth: ReturnType<typeof createAuth>): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const signedKeys = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
+  const oauthQuery = new URLSearchParams([...params].filter(([key]) => signedKeys.has(key))).toString();
+  const { secret } = await auth.$context;
+  if (!oauthQuery || !(await verifyOAuthQueryParams(oauthQuery, secret))) {
+    return new Response("Invalid or expired authorization request.", { status: 400 });
+  }
+
+  const verified = new URLSearchParams(oauthQuery);
+  const clientId = verified.get("client_id");
+  const redirectUri = verified.get("redirect_uri");
+  if (!clientId || !redirectUri) return new Response("Incomplete authorization request.", { status: 400 });
+
+  let clientName = "An application";
+  try {
+    const client = await auth.api.getOAuthClientPublic({
+      query: { client_id: clientId },
+      headers: request.headers,
+    });
+    clientName = String(client.client_name ?? client.clientId ?? clientId);
+  } catch {
+    return new Response("The requesting application is unknown or disabled.", { status: 401 });
+  }
+
+  let destination = redirectUri;
+  try { destination = new URL(redirectUri).host || redirectUri; } catch { /* show custom-scheme URI */ }
+  const scopes = (verified.get("scope") ?? "").split(/\s+/).filter(Boolean);
+  const list = scopes.map((scope) => `<li>${htmlEscape(scope)}</li>`).join("");
+  const body = `
+    <h1>Approve connection?</h1>
+    <p><strong>${htmlEscape(clientName)}</strong> is requesting access to Stockroom Inventory.</p>
+    <p>Authorization will return to: <strong>${htmlEscape(destination)}</strong></p>
+    <p>Requested permissions:</p><ul>${list || "<li>Basic MCP access</li>"}</ul>
+    <p><small>The app name is supplied by the client and is not a verified identity.</small></p>
+    <button id="approve">Approve access</button><button class="secondary" id="deny">Deny</button><p id="error" role="alert"></p>`;
+  const script = `
+    const oauthQuery=${JSON.stringify(oauthQuery)};
+    async function decide(accept){
+      try{
+        const r=await fetch("/api/auth/oauth2/consent",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify({accept,oauth_query:oauthQuery})});
+        const data=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(data.message||data.error||"Consent failed ("+r.status+")");
+        if(data.url)location.assign(data.url);else if(data.data&&data.data.url)location.assign(data.data.url);else throw new Error("Authorization did not return a redirect URL");
+      }catch(e){document.getElementById("error").textContent=e.message;}
+    }
+    document.getElementById("approve").addEventListener("click",()=>decide(true));
+    document.getElementById("deny").addEventListener("click",()=>decide(false));
+  `;
+  return page("Approve connection · Stockroom", body, script);
 }
 
 export default {
@@ -67,13 +192,9 @@ export default {
     if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/.well-known/")) {
       return auth.handler(request);
     }
-
-    if (url.pathname === "/sign-in" || url.pathname === "/consent") {
-      return new Response(
-        "Stockroom sign-in and OAuth consent pages are not configured yet. Do not use this endpoint with customer data.",
-        { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } },
-      );
-    }
+    if (url.pathname === "/sign-in" && request.method === "GET") return signInPage();
+    if (url.pathname === "/sign-up" && request.method === "GET") return signUpPage();
+    if (url.pathname === "/consent" && request.method === "GET") return consentPage(request, auth);
 
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") {
