@@ -4,8 +4,10 @@ import { z } from "zod";
 import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
 import { requireRole } from "./tenant";
 import { withTenantDb } from "./db";
+import { getCachedSupplierList, type SupplierCache } from "./supplier-cache";
 
 export type ToolExtra = { http?: { authInfo?: AuthInfo } };
+export interface InventoryEnv extends MembershipEnv { SUPPLIER_CACHE?: SupplierCache; }
 
 export async function getPrincipal(env: MembershipEnv, organizationId: string, extra: ToolExtra) {
   const authInfo = extra.http?.authInfo as (AuthInfo & { extra?: { subject?: unknown } }) | undefined;
@@ -28,7 +30,7 @@ function toolOk(value: unknown) {
 const orgInput = z.string().min(1).max(128);
 const idInput = z.string().uuid();
 
-export function registerInventoryTools(server: McpServer, env: MembershipEnv) {
+export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
   server.registerTool("list_products", {
     description: "List or search active products in one organization. organization_id is checked against the signed-in user's membership.",
     inputSchema: z.object({ organization_id: orgInput, search: z.string().max(120).optional(), limit: z.number().int().min(1).max(100).default(50) }),
@@ -106,15 +108,18 @@ export function registerInventoryTools(server: McpServer, env: MembershipEnv) {
   });
 
   server.registerTool("list_suppliers", {
-    description: "List active suppliers in the selected organization.",
+    description: "List active suppliers in the selected organization. Results are cached for up to 60 seconds per company.",
     inputSchema: z.object({ organization_id: orgInput, limit: z.number().int().min(1).max(100).default(50) }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   }, async ({ organization_id, limit }, extra: ToolExtra) => {
     try {
       const principal = await getPrincipal(env, organization_id, extra);
-      const result = await withTenantDb(env, principal, (client) => client.query(
-        "SELECT id, name, email, phone, active FROM suppliers WHERE active = true ORDER BY name LIMIT $1", [limit]));
-      return toolOk(result.rows);
+      const cached = await getCachedSupplierList(env.SUPPLIER_CACHE, principal.companyId, limit, async () => {
+        const result = await withTenantDb(env, principal, (client) => client.query(
+          "SELECT id, name, email, phone, active FROM suppliers WHERE active = true ORDER BY name LIMIT $1", [limit]));
+        return result.rows;
+      });
+      return toolOk({ source: cached.source, suppliers: cached.rows });
     } catch (error) { return toolError(error); }
   });
 
