@@ -80,8 +80,8 @@ See `AUTH_SETUP.md`, `DATABASE.md` and `DEPLOYMENT.md`. Cloudflare D1 and KV nam
 
 ### Evaluation status
 
-- Unit tests: passed in GitHub Actions at commit `f15e350`; a final run after the latest SQL/docs commits is pending.
-- TypeScript typecheck and MCP App bundling: passed in GitHub Actions at commit `f15e350`; host rendering remains unverified.
+- Unit tests: passed in GitHub Actions at commit `c2a8a29`.
+- TypeScript typecheck and MCP App bundling: passed in GitHub Actions at commit `c2a8a29`; host rendering remains unverified.
 - Neon migrations: authored; not yet applied.
 - Two-tenant RLS integration test: authored; not yet executed.
 - OAuth flow: code foundation exists; CIMD Worker transport and end-to-end client authorization are not yet complete.
