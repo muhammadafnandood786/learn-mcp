@@ -84,7 +84,7 @@ See `AUTH_SETUP.md`, `DATABASE.md` and `DEPLOYMENT.md`. Cloudflare D1 and KV nam
 - TypeScript typecheck and MCP App bundling: passed in GitHub Actions at commit `c2a8a29`; host rendering remains unverified.
 - Neon migrations: authored; not yet applied.
 - Two-tenant RLS integration test: authored; not yet executed.
-- OAuth flow: code foundation exists; CIMD Worker transport and end-to-end client authorization are not yet complete.
+- OAuth flow: code foundation exists; CIMD Worker transport is blocked pending a supported pinned-IP HTTPS boundary. See `CIMD_WORKER_DECISION.md`. End-to-end client authorization is not complete.
 - Claude / ChatGPT client testing: not run.
 - Production deployment: not deployed.
 - Client acceptance tests: not yet performed.
@@ -104,7 +104,7 @@ Not priced yet. First measure Neon, Cloudflare Workers, D1 and KV usage on a sma
 ### Release blockers
 
 - Provision D1, KV and Neon resources; apply generated D1 schema and Neon migrations.
-- Implement and review Worker-safe CIMD transport; DCR stays disabled.
+- Resolve the Worker-safe CIMD transport blocker using one of the reviewed paths in `CIMD_WORKER_DECISION.md`; DCR stays disabled.
 - Configure the restricted onboarding role and verify the Better Auth organization-created hook populates `auth_company_map`.
 - Re-run CI on the latest branch head and execute the Neon SQL integration tests.
 - Verify token audience, sign-in, consent and MCP client compatibility.
