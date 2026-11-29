@@ -41,7 +41,7 @@ Generate a strong random Better Auth secret locally. `DATABASE_URL` must use the
 
 ## 4. Neon
 
-Create the Neon database, apply both SQL migrations from `migrations/`, create the restricted runtime role, and configure `DATABASE_URL` as above. Keep `MIGRATION_DATABASE_URL` local to the migration operator; never add it as a Worker secret.
+Create the Neon database, apply SQL migrations `0001`, `0002` and `0003` from `migrations/`, create the restricted runtime/onboarding roles, and configure `DATABASE_URL` plus `ONBOARDING_DATABASE_URL` as above. Keep `MIGRATION_DATABASE_URL` local to the migration operator; never add it as a Worker secret.
 
 ## 5. Remaining production gates
 
