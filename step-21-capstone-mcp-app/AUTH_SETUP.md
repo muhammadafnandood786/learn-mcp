@@ -2,32 +2,28 @@
 
 This repository can be prepared from GitHub, but cloud resources must be created in the owner's Cloudflare and Neon accounts. Do not commit secrets.
 
-## 1. Cloudflare D1
+## 1. Cloudflare D1 and KV
 
 From a terminal with Wrangler authenticated to the correct Cloudflare account:
 
 ```bash
 npx wrangler login
 npx wrangler d1 create stockroom-auth
+npx wrangler kv namespace create SUPPLIER_CACHE
 ```
 
-Copy the returned database ID into `wrangler.jsonc` at `d1_databases[0].database_id`. The binding name must remain `AUTH_DB`.
+Copy the D1 database ID into `wrangler.jsonc` at `d1_databases[0].database_id`. Copy the KV namespace ID into `kv_namespaces[0].id`. Keep the binding names `AUTH_DB` and `SUPPLIER_CACHE`.
 
 ## 2. Generate and apply Better Auth schema
 
-The schema-generation-only configuration is `src/auth.schema.ts`. Use the Better Auth CLI to generate the SQLite/D1-compatible schema, then place the generated SQL in `d1/migrations/0001_auth_schema.sql`:
+The schema-generation-only configuration is `src/auth.schema.ts`. Use the Better Auth CLI to generate the SQLite/D1-compatible schema, then place the generated SQL under `d1/migrations`:
 
 ```bash
 npx auth@latest generate --config src/auth.schema.ts
-```
-
-Review the generated file before applying it:
-
-```bash
 npx wrangler d1 migrations apply stockroom-auth --remote
 ```
 
-If the CLI writes a different output path or requires an output option in its installed version, use that version's help output and place the generated SQL under `d1/migrations`. Do not hand-write Better Auth's plugin tables from memory.
+Review the generated SQL before applying it. If the CLI writes a different output path or requires an output option in its installed version, use that version's help output and place the SQL under `d1/migrations`. Do not hand-write Better Auth's internal plugin tables from memory.
 
 ## 3. Worker configuration and secrets
 
@@ -48,4 +44,4 @@ Create the Neon database, apply both SQL migrations from `migrations/`, create t
 
 ## 5. Remaining production gates
 
-Before enabling business tools: implement the login and consent screens, a Worker-safe CIMD transport, trusted organization provisioning and mapping, tool-level role checks, cross-tenant tests, and an end-to-end OAuth test in Claude and ChatGPT. Do not enable unauthenticated DCR to bypass the missing CIMD transport.
+Before enabling customer data: complete and review Worker-safe CIMD, trusted organization onboarding and mapping, role checks, cross-tenant tests, and an end-to-end OAuth test in Claude and ChatGPT. Do not enable unauthenticated DCR to bypass the missing CIMD transport.
