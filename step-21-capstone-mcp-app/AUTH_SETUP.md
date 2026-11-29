@@ -16,14 +16,19 @@ Copy the D1 database ID into `wrangler.jsonc` at `d1_databases[0].database_id`. 
 
 ## 2. Generate and apply Better Auth schema
 
-The schema-generation-only configuration is `src/auth.schema.ts`. Use the Better Auth CLI to generate the SQLite/D1-compatible schema, then place the generated SQL under `d1/migrations`:
+The schema-generation-only configuration is `src/auth.schema.ts`. It uses Node 22's built-in in-memory SQLite driver. Run the repository script to generate the migration at the expected path:
 
 ```bash
-npx auth@latest generate --config src/auth.schema.ts
+npm run auth:generate
+```
+
+Review `d1/migrations/0001_auth_schema.sql` and confirm the core, Organization, JWT and MCP OAuth tables are present. Only then apply it to the intended remote D1 environment, for example:
+
+```bash
 npx wrangler d1 migrations apply stockroom-auth --remote
 ```
 
-Review the generated SQL before applying it. If the CLI writes a different output path or requires an output option in its installed version, use that version's help output and place the SQL under `d1/migrations`. Do not hand-write Better Auth's internal plugin tables from memory.
+Do not hand-write Better Auth's internal plugin tables from memory. Never apply staging migrations to production or vice versa.
 
 ## 3. Worker configuration and secrets
 
