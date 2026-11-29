@@ -1,12 +1,16 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
+import { acceptedContent, inputRequired, inputResponse } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { resolveAuthenticatedTenant, type MembershipEnv } from "./membership";
 import { requireRole } from "./tenant";
 import { withTenantAuditDb, withTenantDb } from "./db";
 import { getCachedSupplierList, type SupplierCache } from "./supplier-cache";
 
-export type ToolExtra = { http?: { authInfo?: AuthInfo } };
+export type ToolExtra = {
+  http?: { authInfo?: AuthInfo };
+  mcpReq?: { inputResponses?: Record<string, unknown> };
+};
 export interface InventoryEnv extends MembershipEnv { SUPPLIER_CACHE?: SupplierCache; }
 
 export async function getPrincipal(env: MembershipEnv, organizationId: string, extra: ToolExtra) {
@@ -29,6 +33,9 @@ function toolOk(value: unknown) {
 }
 const orgInput = z.string().min(1).max(128);
 const idInput = z.string().uuid();
+const movementConfirmationSchema = z.object({
+  confirmed: z.boolean().meta({ title: "Confirm stock movement" }),
+});
 
 export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
   server.registerTool("list_products", {
@@ -91,14 +98,27 @@ export function registerInventoryTools(server: McpServer, env: InventoryEnv) {
     inputSchema: z.object({
       organization_id: orgInput, product_id: idInput,
       movement_type: z.enum(["receipt", "sale", "adjustment", "return"]),
-      confirm: z.boolean().default(false),
       quantity_delta: z.number().finite().refine((value) => value !== 0, "quantity_delta cannot be zero"),
       reference: z.string().max(160).optional(), notes: z.string().max(1000).optional(),
     }),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-  }, async ({ organization_id, product_id, movement_type, confirm, quantity_delta, reference, notes }, extra: ToolExtra) => {
+  }, async ({ organization_id, product_id, movement_type, quantity_delta, reference, notes }, extra: ToolExtra) => {
     try {
-      if (!confirm) throw new Error("CONFIRMATION_REQUIRED: ask the user to confirm this stock movement before retrying.");
+      const confirmationView = inputResponse(extra.mcpReq?.inputResponses, "confirm");
+      if (confirmationView.kind === "elicit" && confirmationView.action !== "accept") {
+        return { resultType: "complete" as const, isError: true, content: [{ type: "text" as const, text: "Stock movement cancelled; no inventory change was made." }] };
+      }
+      const confirmation = acceptedContent(extra.mcpReq?.inputResponses, "confirm", movementConfirmationSchema);
+      if (confirmation?.confirmed !== true) {
+        return inputRequired({
+          inputRequests: {
+            confirm: inputRequired.elicit({
+              message: "Confirm this stock movement? " + movement_type + " quantity delta " + quantity_delta + " for product " + product_id + ".",
+              requestedSchema: movementConfirmationSchema,
+            }),
+          },
+        });
+      }
       const principal = await getPrincipal(env, organization_id, extra);
       const result = await withTenantAuditDb(env, principal, "stock_movement.recorded", "stock_movement", (client) => client.query(
         `INSERT INTO stock_movements
