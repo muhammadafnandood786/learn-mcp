@@ -106,7 +106,7 @@ export async function withTenantDb<T>(
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+    try { await client?.query("ROLLBACK"); } catch { /* preserve original error */ }
     throw error;
   } finally {
     client?.release();
