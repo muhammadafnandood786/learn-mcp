@@ -8,6 +8,7 @@ import type { InventoryEnv } from "./inventory-tools";
 import { registerInventoryTools } from "./inventory-tools";
 import { registerStockroomExtras } from "./stockroom-extras";
 import { registerStockroomUi } from "./stockroom-ui";
+import authFlowBundle from "./ui/dist/auth-flow.txt";
 
 export interface Env extends InventoryEnv {}
 
@@ -63,7 +64,7 @@ function htmlEscape(value: unknown): string {
   })[character] ?? character);
 }
 
-function page(title: string, body: string, script: string): Response {
+function page(title: string, body: string, script: string, moduleScript?: string): Response {
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${htmlEscape(title)}</title>
     <style>
@@ -74,28 +75,10 @@ function page(title: string, body: string, script: string): Response {
       button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:9px;background:#38bdf8;color:#082032;font-weight:700;cursor:pointer}
       button.secondary{background:#26364f;color:#e5edf7}small{color:#9fb0c6}#error{color:#fca5a5;white-space:pre-wrap}
       ul{padding-left:22px;color:#d3deed}a{color:#7dd3fc}
-    </style><main>${body}</main><script>${script}</script></html>`,
+    </style><main>${body}</main>${moduleScript ? `<script type="module">${moduleScript}</script>` : ""}<script>${script}</script></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } },
   );
 }
-
-const signedQueryScript = `
-function oauthQuery(){
- const p=new URLSearchParams(location.search);
- const keys=new Set(["sig","ba_param",...p.getAll("ba_param")]);
- return new URLSearchParams([...p].filter(([k])=>keys.has(k))).toString();
-}
-async function post(path,body,fallback){
- const response=await fetch(path,{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
- const data=await response.json().catch(()=>({}));
- if(!response.ok) throw new Error(data.message||data.error||"Request failed ("+response.status+")");
- if(data.url) location.assign(data.url);
- else if(data.data&&data.data.url) location.assign(data.data.url);
- else if(response.redirected) location.assign(response.url);
- else if(fallback) location.assign(fallback);
- else document.getElementById("error").textContent="Request completed. If the page does not continue, restart the connection from your MCP client.";
-}
-`;
 
 function signInPage(): Response {
   const body = `
@@ -104,14 +87,17 @@ function signInPage(): Response {
     <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
     <button type="submit">Sign in</button></form>
     <p><small>New to Stockroom? <a href="/sign-up">Create an account</a></small></p><p id="error" role="alert"></p>`;
-  const script = signedQueryScript + `
+  const script = `
     document.getElementById("login").addEventListener("submit",async e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
-      try{const query=oauthQuery();await post("/api/auth/sign-in/email",{email:f.get("email"),password:f.get("password"),oauth_query:query},query?"":"/onboarding");}
-      catch(err){document.getElementById("error").textContent=err.message;}
+      try{
+        const result=await window.stockroomAuth.signIn(String(f.get("email")),String(f.get("password")));
+        if(result.error)throw new Error(result.error.message||"Sign-in failed");
+        if(!location.search)location.assign("/onboarding");
+      }catch(err){document.getElementById("error").textContent=err.message;}
     });
   `;
-  return page("Sign in · Stockroom", body, script);
+  return page("Sign in · Stockroom", body, script, authFlowBundle);
 }
 
 function signUpPage(): Response {
@@ -121,14 +107,20 @@ function signUpPage(): Response {
     <label>Email</label><input name="email" type="email" autocomplete="email" required>
     <label>Password</label><input name="password" type="password" minlength="10" autocomplete="new-password" required>
     <button type="submit">Create account</button></form><p id="error" role="alert"></p>`;
-  const script = signedQueryScript + `
+  const script = `
     document.getElementById("signup").addEventListener("submit",async e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
-      try{const query=oauthQuery();await post("/api/auth/sign-up/email",{name:f.get("name"),email:f.get("email"),password:f.get("password"),oauth_query:query},query?"":"/onboarding");}
-      catch(err){document.getElementById("error").textContent=err.message;}
+      try{
+        const result=await window.stockroomAuth.signUp(String(f.get("name")),String(f.get("email")),String(f.get("password")));
+        if(result.error)throw new Error(result.error.message||"Sign-up failed");
+        if(location.search){
+          const continued=await window.stockroomAuth.continueAfterSignUp();
+          if(continued.error)throw new Error(continued.error.message||"Could not continue OAuth authorization");
+        }else location.assign("/onboarding");
+      }catch(err){document.getElementById("error").textContent=err.message;}
     });
   `;
-  return page("Create account · Stockroom", body, script);
+  return page("Create account · Stockroom", body, script, authFlowBundle);
 }
 
 function onboardingPage(): Response {
@@ -216,22 +208,19 @@ async function consentPage(request: Request, auth: ReturnType<typeof createAuth>
     <p>Authorization will return to: <strong>${htmlEscape(destination)}</strong></p>
     <p>Requested permissions:</p><ul>${list || "<li>Basic MCP access</li>"}</ul>
     <p><small>The app name is supplied by the client and is not a verified identity.</small></p>
-    <input id="oauth-query" type="hidden" value="${htmlEscape(oauthQuery)}">
     <button id="approve">Approve access</button><button class="secondary" id="deny">Deny</button><p id="error" role="alert"></p>`;
   const script = `
-    const oauthQuery=document.getElementById("oauth-query").value;
     async function decide(accept){
       try{
-        const r=await fetch("/api/auth/oauth2/consent",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify({accept,oauth_query:oauthQuery})});
-        const data=await r.json().catch(()=>({}));
-        if(!r.ok)throw new Error(data.message||data.error||"Consent failed ("+r.status+")");
-        if(data.url)location.assign(data.url);else if(data.data&&data.data.url)location.assign(data.data.url);else throw new Error("Authorization did not return a redirect URL");
+        const result=await window.stockroomAuth.consent(accept);
+        if(result.error)throw new Error(result.error.message||"Consent failed");
+        if(result.data&&result.data.url)location.assign(result.data.url);
       }catch(e){document.getElementById("error").textContent=e.message;}
     }
     document.getElementById("approve").addEventListener("click",()=>decide(true));
     document.getElementById("deny").addEventListener("click",()=>decide(false));
   `;
-  return page("Approve connection · Stockroom", body, script);
+  return page("Approve connection · Stockroom", body, script, authFlowBundle);
 }
 
 export default {
