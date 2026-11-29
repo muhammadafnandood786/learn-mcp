@@ -6,6 +6,8 @@ export interface Env {
   DATABASE_URL?: string;
 }
 
+type NeonClient = Awaited<ReturnType<Pool["connect"]>>;
+
 neonConfig.webSocketConstructor = WebSocket;
 
 let pool: Pool | undefined;
@@ -28,7 +30,7 @@ function getPool(env: Env): Pool {
 export async function withTenantDb<T>(
   env: Env,
   untrustedPrincipal: TenantPrincipal,
-  work: (client: import("@neondatabase/serverless").PoolClient) => Promise<T>,
+  work: (client: NeonClient) => Promise<T>,
 ): Promise<T> {
   const principal = assertTenantPrincipal(untrustedPrincipal);
   const client = await getPool(env).connect();
@@ -40,7 +42,11 @@ export async function withTenantDb<T>(
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    await client.query("ROLLBACK");
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original database error; release the connection below.
+    }
     throw error;
   } finally {
     client.release();
