@@ -8,6 +8,13 @@ export interface TenantPrincipal {
   role: CompanyRole;
 }
 
+/** Map Better Auth's default organization roles to the product's two roles. */
+export function mapBetterAuthRole(role: string): CompanyRole {
+  if (role === "owner" || role === "admin" || role === "manager") return "manager";
+  if (role === "member" || role === "staff") return "staff";
+  throw new Error("FORBIDDEN: unsupported organization role");
+}
+
 export function assertTenantPrincipal(value: TenantPrincipal): TenantPrincipal {
   if (!value.userId || !value.companyId) {
     throw new Error("UNAUTHENTICATED: verified user and active company are required");
