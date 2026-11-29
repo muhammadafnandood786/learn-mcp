@@ -3,6 +3,7 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createAuth, type AuthEnv } from "./auth";
+import { registerInventoryTools } from "./inventory-tools";
 
 export interface Env extends AuthEnv {
   DATABASE_URL?: string;
@@ -13,7 +14,7 @@ interface WorkerExecutionContext {
   passThroughOnException(): void;
 }
 
-function createServer() {
+function createServer(env: Env) {
   const server = new McpServer({ name: "stockroom-inventory", version: "0.4.0" });
   server.registerTool(
     "health_check",
@@ -28,10 +29,9 @@ function createServer() {
       }],
     }),
   );
+  registerInventoryTools(server, env);
   return server;
 }
-
-const mcpServerHandler = createMcpHandler(createServer, { legacy: "reject" });
 
 function toAuthInfo(request: Request, claims: Record<string, unknown>): AuthInfo {
   const authorization = request.headers.get("authorization") ?? "";
@@ -205,6 +205,7 @@ export default {
       return Response.json({ error: "MCP_RESOURCE_NOT_CONFIGURED" }, { status: 503 });
     }
 
+    const mcpServerHandler = createMcpHandler(() => createServer(env), { legacy: "reject" });
     const protectedHandler = requireMcpAuth(
       auth,
       async (authenticatedRequest, claims) => {
