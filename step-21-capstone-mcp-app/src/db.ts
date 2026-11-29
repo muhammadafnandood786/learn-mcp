@@ -1,4 +1,5 @@
 import { Pool, neonConfig } from "@neondatabase/serverless";
+import type { PoolClient } from "@neondatabase/serverless";
 import type { CompanyRole, TenantPrincipal } from "./tenant";
 import { assertTenantPrincipal } from "./tenant";
 
@@ -6,7 +7,7 @@ export interface Env {
   DATABASE_URL?: string;
 }
 
-type NeonClient = Awaited<ReturnType<Pool["connect"]>>;
+type NeonClient = PoolClient;
 neonConfig.webSocketConstructor = WebSocket;
 let pool: Pool | undefined;
 
