@@ -7,7 +7,7 @@
 - `/mcp` accepts only HTTP POST and is wrapped by `requireMcpAuth`.
 - Access tokens are checked for signature, issuer, expiry, audience and the required `mcp:tools` scope.
 - Verified OAuth subject is projected into MCP SDK v2 `http.authInfo.extra.subject`.
-- Email sign-in, sign-up, organization onboarding and OAuth consent pages are authored. The consent page verifies the signed query and retrieves the client record server-side.
+- Email sign-in, sign-up, organization onboarding and OAuth consent pages are authored. The consent page verifies the signed query and retrieves the client record server-side. Email verification is currently disabled for development; production must enable it and configure a trusted email delivery provider.
 - `afterCreateOrganization` invokes a restricted Neon provisioning function to create the tenant company and `auth_company_map` row.
 - `src/membership.ts` checks the verified subject against the Better Auth D1 `member` table, maps approved roles, then resolves the Neon company UUID.
 - All business tools, resources and prompts use that membership resolver before tenant-scoped database access.
@@ -36,6 +36,7 @@ Dynamic Client Registration remains disabled. Until a Worker-safe CIMD transport
 
 - Better Auth D1 schema is not generated or applied; D1 and Neon cloud resources are not provisioned.
 - Worker-safe CIMD client registration transport is missing.
+- Email verification is disabled; production account creation needs an email delivery provider and verified-email policy.
 - OAuth flow, sign-in/consent pages and the organization provisioning hook have not passed end-to-end tests against real D1/Neon resources.
 - Neon migrations and runtime/onboarding role grants have not been executed.
 - Inventory tools are registered behind OAuth, but tenant data calls cannot succeed until D1 schema, Neon schema and organization mapping are provisioned.
