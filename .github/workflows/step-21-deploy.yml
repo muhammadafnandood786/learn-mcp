@@ -2,22 +2,13 @@ name: Step 21 Deploy
 
 on:
   workflow_dispatch:
-    inputs:
-      environment:
-        description: Target Cloudflare environment
-        required: true
-        type: choice
-        options:
-          - staging
-          - production
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
+  deploy-staging:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
     defaults:
       run:
         working-directory: step-21-capstone-mcp-app
@@ -34,8 +25,8 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
-      - name: Deploy selected environment
-        run: npx wrangler deploy --env "${{ inputs.environment }}"
+      - name: Deploy staging Worker
+        run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
