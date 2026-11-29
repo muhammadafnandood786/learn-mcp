@@ -21,7 +21,7 @@
 ## Not yet implemented or verified
 
 - Worker-safe CIMD client-metadata transport remains blocked by the runtime's lack of a supported pinned-IP HTTPS Fetch contract. The security decision and acceptance criteria are documented in `CIMD_WORKER_DECISION.md`; no insecure DNS-check-plus-fetch workaround is used. DCR remains disabled; current CIMD client authorization is not ready.
-- Better Auth D1 schema generation/application and D1 resource provisioning.
+- Better Auth D1 schema is generated and committed; remote D1 resource provisioning and migration application remain pending.
 - Neon migrations, runtime/onboarding roles and organization provisioning have not been executed against a live database; the trusted hook and SQL function are authored.
 - MCP Apps screens are authored and bundled; GitHub Actions TypeScript/build checks and unit tests passed at commit `c2a8a29`, but host rendering has not been verified.
 - Re-run CI on the latest documentation-only branch head.
