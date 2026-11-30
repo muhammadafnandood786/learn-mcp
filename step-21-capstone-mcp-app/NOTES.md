@@ -83,7 +83,7 @@ See `AUTH_SETUP.md`, `DATABASE.md` and `DEPLOYMENT.md`. Cloudflare D1 and KV nam
 - Unit tests: passed in GitHub Actions at commit `c2a8a29`.
 - TypeScript typecheck and MCP App bundling: passed in GitHub Actions at commit `c2a8a29`; host rendering remains unverified.
 - Better Auth D1 migration `0001_auth_schema.sql`: generated, committed and locally validated with SQLite; not yet applied to a remote D1 database.
-- Neon migrations: authored; not yet applied.
+- Neon branch inspection: the expected business tables, `stock_balances` view, tenant RLS policies, `provision_stockroom_company` function, and `stock_movements.operation_id` are present. `stockroom_runtime` and `stockroom_onboarding` roles exist; onboarding alone can execute the provisioning function. Runtime table grants were tightened to least privilege and re-verified (read/insert for business tables, read-only routing/cache views, insert-only audit events). The exact migration execution history is not recorded in a migration ledger.
 - Two-tenant RLS integration test: authored; not yet executed.
 - OAuth flow: code foundation exists; CIMD Worker transport is blocked pending a supported pinned-IP HTTPS boundary. See `CIMD_WORKER_DECISION.md`. End-to-end client authorization is not complete.
 - Claude / ChatGPT client testing: not run.
@@ -104,9 +104,9 @@ Not priced yet. First measure Neon, Cloudflare Workers, D1 and KV usage on a sma
 
 ### Release blockers
 
-- Provision D1, KV and Neon resources; apply generated D1 schema and Neon migrations.
+- Apply the generated Better Auth D1 schema to the intended D1 database; confirm the configured D1/KV IDs belong to the staging Worker.
 - Resolve the Worker-safe CIMD transport blocker using one of the reviewed paths in `CIMD_WORKER_DECISION.md`; DCR stays disabled.
-- Configure the restricted onboarding role and verify the Better Auth organization-created hook populates `auth_company_map`.
+- Exercise the restricted onboarding role and verify the Better Auth organization-created hook populates `auth_company_map` end to end.
 - Re-run CI on the latest branch head and execute the Neon SQL integration tests.
 - Verify token audience, sign-in, consent and MCP client compatibility.
 - Run two-tenant RLS tests and deploy staging before any customer data.
