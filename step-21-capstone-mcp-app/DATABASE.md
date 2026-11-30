@@ -21,9 +21,7 @@ The Worker must use a dedicated runtime role that is not a superuser, table owne
 CREATE ROLE stockroom_runtime LOGIN PASSWORD 'REPLACE_OUTSIDE_GIT';
 GRANT CONNECT ON DATABASE neondb TO stockroom_runtime;
 GRANT USAGE ON SCHEMA public TO stockroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON products, suppliers TO stockroom_runtime;
-GRANT SELECT, INSERT ON stock_movements TO stockroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON purchase_orders, purchase_order_items TO stockroom_runtime;
+GRANT SELECT, INSERT ON products, suppliers, stock_movements, purchase_orders, purchase_order_items TO stockroom_runtime;
 GRANT SELECT ON stock_balances, auth_company_map TO stockroom_runtime;
 GRANT INSERT ON audit_events TO stockroom_runtime;
 ```
@@ -74,4 +72,4 @@ The Better Auth `afterCreateOrganization` hook calls the SECURITY DEFINER `provi
 
 ## Verification status
 
-The Neon migrations and helper code are committed, but migrations 0001–0004 have not been run against a Neon database. After applying them and the runtime grants, run `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/provisioning.sql` and `psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/tenant-rls.sql` in a disposable database. The two-tenant test expects `stockroom_runtime` to have the documented restricted grants. The D1 schema has not yet been generated/applied. Runtime grants, company provisioning, cross-tenant integration tests, and live deployment remain pending.
+The configured Neon branch was inspected directly. The expected business tables, `stock_balances` view, RLS policies (including FORCE RLS on tenant tables), `provision_stockroom_company` function, and `stock_movements.operation_id` column are present. Both restricted roles exist; `stockroom_onboarding` can execute the provisioning function and `stockroom_runtime` cannot. The runtime role's table grants were corrected and verified: SELECT/INSERT on products, suppliers, stock movements and purchase-order tables; SELECT on `stock_balances` and `auth_company_map`; INSERT only on `audit_events`; no direct access to `companies`. The database does not expose a migration ledger here, so the exact execution history of migration files 0001–0004 is not asserted. Run `tests/provisioning.sql` and `tests/tenant-rls.sql` in a disposable database before release. The D1 schema has not yet been applied remotely. Company provisioning, cross-tenant integration tests, and live deployment remain pending.
